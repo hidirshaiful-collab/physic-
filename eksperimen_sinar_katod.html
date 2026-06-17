@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eksperimen Sinar Katod</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #0a0e1a 0%, #13172e 50%, #0a0e1a 100%);
+            background-size: 400% 400%;
+            animation: bgShift 20s ease infinite;
+        }
+        @keyframes bgShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        canvas { image-rendering: optimizeQuality; }
+        .card-glow { box-shadow: 0 0 0 1px rgba(255,255,255,0.05); }
+        .card-glow:hover { box-shadow: 0 0 0 1px rgba(255,255,255,0.1), 0 4px 20px rgba(0,0,0,0.3); }
+        .tab-indicator { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .slide-in { animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        input[type="range"] { -webkit-appearance: none; appearance: none; height: 6px; background: #334155; border-radius: 3px; outline: none; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 50%; background: linear-gradient(135deg, #3b82f6, #06b6d4); cursor: pointer; border: 2px solid #1e293b; box-shadow: 0 0 8px rgba(59,130,246,0.4); transition: box-shadow 0.2s; }
+        input[type="range"]::-webkit-slider-thumb:hover { box-shadow: 0 0 14px rgba(59,130,246,0.6); }
+        input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: linear-gradient(135deg, #3b82f6, #06b6d4); cursor: pointer; border: 2px solid #1e293b; }
+        select { -webkit-appearance: none; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2394a3b8' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 30px; }
+    </style>
+</head>
+<body class="text-slate-100 h-screen overflow-hidden flex flex-col md:flex-row">
+
+    <!-- Sidebar -->
+    <div class="w-full md:w-80 bg-slate-900/70 backdrop-blur-xl flex flex-col shadow-2xl z-10 border-r border-slate-700/50 h-1/2 md:h-full overflow-y-auto">
+        <div class="p-5">
+            <div class="flex items-center gap-3 mb-1">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center text-lg font-bold text-white shadow-lg shadow-blue-500/20">⚡</div>
+                <h1 class="text-xl font-bold tracking-tight text-white">Sinar Katod</h1>
+            </div>
+            <p class="text-xs text-slate-500 mb-5 ml-1">Simulasi interaktif sifat sinar katod</p>
+
+            <!-- Tab buttons -->
+            <div class="flex rounded-xl bg-slate-800/80 p-1 mb-5 border border-slate-700/30">
+                <button id="tab-deflection" class="tab-indicator flex-1 py-2 text-sm font-medium rounded-lg bg-blue-500 text-white shadow-lg shadow-blue-500/20" onclick="switchTab('deflection')">
+                    Tiub Pemesongan
+                </button>
+                <button id="tab-maltese" class="tab-indicator flex-1 py-2 text-sm font-medium rounded-lg text-slate-400 hover:text-white" onclick="switchTab('maltese')">
+                    Palang Maltese
+                </button>
+            </div>
+
+            <!-- Deflection controls -->
+            <div id="controls-deflection" class="space-y-3 slide-in">
+                <div class="bg-slate-800/40 border border-slate-700/20 card-glow rounded-xl p-4 transition-all duration-200">
+                    <div class="flex justify-between items-center mb-2">
+                        <div class="flex items-center gap-2">
+                            <div class="w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50"></div>
+                            <label class="font-medium text-sm text-slate-200">Suis S₁ &amp; S₂</label>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="def_power" class="sr-only peer" onchange="updateState()">
+                            <div class="w-10 h-5 bg-slate-600 rounded-full peer-checked:bg-emerald-500 transition-colors duration-300">
+                                <div class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow peer-checked:translate-x-5 transition-transform duration-300"></div>
+                            </div>
+                        </label>
+                    </div>
+                    <p class="text-xs text-slate-500 mb-3">Menghasilkan alur sinar katod (elektron).</p>
+                    <label class="font-medium text-xs text-slate-400 block mb-1.5">Bilangan Alur Sinar:</label>
+                    <div class="flex items-center gap-3">
+                        <input type="range" id="def_rays" min="1" max="5" value="1" step="1" oninput="updateState()">
+                        <span id="def_rays_val" class="text-sm font-semibold text-cyan-400 w-4 tabular-nums">1</span>
+                    </div>
+                </div>
+
+                <div class="bg-slate-800/40 border border-slate-700/20 card-glow rounded-xl p-4 transition-all duration-200">
+                    <div class="flex justify-between items-center mb-2">
+                        <div class="flex items-center gap-2">
+                            <div class="w-2 h-2 rounded-full bg-blue-400 shadow-sm shadow-blue-400/50"></div>
+                            <label class="font-medium text-sm text-slate-200">Suis S₃</label>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="def_field" class="sr-only peer" onchange="updateState()">
+                            <div class="w-10 h-5 bg-slate-600 rounded-full peer-checked:bg-blue-500 transition-colors duration-300">
+                                <div class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow peer-checked:translate-x-5 transition-transform duration-300"></div>
+                            </div>
+                        </label>
+                    </div>
+                    <p class="text-xs text-slate-500 mb-3">Menghidupkan medan elektrik.</p>
+                    <label class="font-medium text-xs text-slate-400 block mb-1.5">Kekutuban Plat:</label>
+                    <select id="def_polarity" onchange="updateState()">
+                        <option value="1">Atas (+), Bawah (−)</option>
+                        <option value="-1">Atas (−), Bawah (+)</option>
+                    </select>
+                </div>
+
+                <div class="bg-blue-500/5 border border-blue-500/15 card-glow rounded-xl p-3">
+                    <p class="text-xs text-blue-300/80 leading-relaxed">
+                        <span class="text-blue-400 font-semibold">Pemerhatian:</span> Sinar katod (bercas negatif) tertarik ke arah plat positif, membentuk laluan parabola.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Maltese controls -->
+            <div id="controls-maltese" class="space-y-3 hidden slide-in">
+                <div class="bg-slate-800/40 border border-slate-700/20 card-glow rounded-xl p-4 transition-all duration-200">
+                    <div class="flex justify-between items-center mb-2">
+                        <div class="flex items-center gap-2">
+                            <div class="w-2 h-2 rounded-full bg-yellow-400 shadow-sm shadow-yellow-400/50"></div>
+                            <label class="font-medium text-sm text-slate-200">Suis S₁</label>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="mal_filament" class="sr-only peer" onchange="updateState()">
+                            <div class="w-10 h-5 bg-slate-600 rounded-full peer-checked:bg-yellow-500 transition-colors duration-300">
+                                <div class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow peer-checked:translate-x-5 transition-transform duration-300"></div>
+                            </div>
+                        </label>
+                    </div>
+                    <p class="text-xs text-slate-500">Pemanas filamen — menghasilkan cahaya &amp; bayang.</p>
+                </div>
+
+                <div class="bg-slate-800/40 border border-slate-700/20 card-glow rounded-xl p-4 transition-all duration-200">
+                    <div class="flex justify-between items-center mb-2">
+                        <div class="flex items-center gap-2">
+                            <div class="w-2 h-2 rounded-full bg-green-400 shadow-sm shadow-green-400/50"></div>
+                            <label class="font-medium text-sm text-slate-200">Suis S₂</label>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="mal_voltage" class="sr-only peer" onchange="updateState()">
+                            <div class="w-10 h-5 bg-slate-600 rounded-full peer-checked:bg-green-500 transition-colors duration-300">
+                                <div class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow peer-checked:translate-x-5 transition-transform duration-300"></div>
+                            </div>
+                        </label>
+                    </div>
+                    <p class="text-xs text-slate-500">Voltan tinggi — memecut elektron / sinar katod.</p>
+                </div>
+
+                <div class="bg-slate-800/40 border border-slate-700/20 card-glow rounded-xl p-4 transition-all duration-200">
+                    <div class="flex justify-between items-center mb-2">
+                        <div class="flex items-center gap-2">
+                            <div class="w-2 h-2 rounded-full bg-red-400 shadow-sm shadow-red-400/50"></div>
+                            <label class="font-medium text-sm text-slate-200">Magnet Bar</label>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="mal_magnet" class="sr-only peer" onchange="updateState()">
+                            <div class="w-10 h-5 bg-slate-600 rounded-full peer-checked:bg-red-500 transition-colors duration-300">
+                                <div class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow peer-checked:translate-x-5 transition-transform duration-300"></div>
+                            </div>
+                        </label>
+                    </div>
+                    <label class="font-medium text-xs text-slate-400 block mb-1.5 mt-3">Kedudukan Magnet (darjah):</label>
+                    <input type="range" id="mal_angle" min="0" max="360" value="180" oninput="updateState()">
+                    <label class="font-medium text-xs text-slate-400 block mb-1.5 mt-2">Kutub Magnet (ke arah tiub):</label>
+                    <select id="mal_pole" onchange="updateState()">
+                        <option value="1">Utara (U)</option>
+                        <option value="-1">Selatan (S)</option>
+                    </select>
+                </div>
+
+                <div class="bg-green-500/5 border border-green-500/15 card-glow rounded-xl p-3">
+                    <p class="text-xs text-green-300/80 leading-relaxed">
+                        <span class="text-green-400 font-semibold">Petua Tangan Kiri Fleming:</span> Pesongan bayang hijau (sinar katod) bergantung pada arah medan magnet. Cahaya kuning tidak terjejas.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Canvas area -->
+    <div class="flex-1 relative flex items-center justify-center p-4 md:p-6 h-1/2 md:h-full">
+        <div class="relative w-full max-w-4xl aspect-[4/3] max-h-full">
+            <div id="canvas-glow" class="absolute inset-0 rounded-2xl transition-all duration-700" style="box-shadow: 0 0 40px rgba(59,130,246,0.15), inset 0 0 40px rgba(59,130,246,0.03);"></div>
+            <canvas id="simCanvas" width="800" height="600" class="absolute inset-0 w-full h-full bg-[#080c18] rounded-2xl border border-slate-700/30"></canvas>
+        </div>
+    </div>
+
+    <script>
+        // ── Constants ───────────────────────────────────────────────
+        const CANVAS_W = 800;
+        const CANVAS_H = 600;
+
+        const DEFLECTION = {
+            PLATE_WIDTH: 300,
+            PLATE_Y_OFFSET: 100,
+            PLATE_START_X_OFFSET: 150,
+            PARABOLIC_COEFF: 0.0018,
+            RAY_SPACING: 15,
+            DRAW_STEP: 5,
+            BEAM_SPEED: 5,
+            PARTICLES_PER_RAY: 5,
+            PARTICLE_SPACING: 200,
+            RAY_OFFSET: 60,
+        };
+
+        const MALTESE = {
+            SCREEN_RADIUS: 220,
+            CROSS_SIZE: 100,
+            CROSS_NECK_RATIO: 0.15,
+            CROSS_BASE_RATIO: 0.7,
+            MAGNET_MIN_DIST: 20,
+            MAGNET_SLIDE: 200,
+            DEFLECTION_MAG: 70,
+            DEFLECTION_OFFSET: Math.PI / 2,
+            MAGNET_SPEED: 0.05,
+            MAGNET_WIDTH: 150,
+            MAGNET_HEIGHT: 80,
+        };
+
+        // ── State ──────────────────────────────────────────────────
+        const state = {
+            tab: 'deflection',
+            deflection: { power: false, field: false, polarity: 1, rayCount: 1 },
+            maltese: { filament: false, voltage: false, magnet: false, pole: 1, magnetLerp: 0, angle: Math.PI },
+        };
+
+        // ── Canvas setup ───────────────────────────────────────────
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const canvasGlow = document.getElementById('canvas-glow');
+        let animationId;
+
+        const offscreen = {
+            yellow: (() => { const c = document.createElement('canvas'); c.width = CANVAS_W; c.height = CANVAS_H; return c; })(),
+            green: (() => { const c = document.createElement('canvas'); c.width = CANVAS_W; c.height = CANVAS_H; return c; })(),
+        };
+        const yCtx = offscreen.yellow.getContext('2d');
+        const gCtx = offscreen.green.getContext('2d');
+
+        // ── DOM helpers with null guards ───────────────────────────
+        function getEl(id) {
+            const el = document.getElementById(id);
+            if (!el) console.error(`Element #${id} not found`);
+            return el;
+        }
+
+        // ── Tab switching ──────────────────────────────────────────
+        function switchTab(tabId) {
+            state.tab = tabId;
+
+            const defBtn = getEl('tab-deflection');
+            const malBtn = getEl('tab-maltese');
+            if (!defBtn || !malBtn) return;
+
+            const activeClass = 'bg-blue-500 text-white shadow-lg shadow-blue-500/20';
+            const inactiveClass = 'text-slate-400 hover:text-white';
+
+            if (tabId === 'deflection') {
+                defBtn.className = `tab-indicator flex-1 py-2 text-sm font-medium rounded-lg ${activeClass}`;
+                malBtn.className = `tab-indicator flex-1 py-2 text-sm font-medium rounded-lg ${inactiveClass}`;
+                canvasGlow.style.boxShadow = '0 0 40px rgba(59,130,246,0.15), inset 0 0 40px rgba(59,130,246,0.03)';
+            } else {
+                defBtn.className = `tab-indicator flex-1 py-2 text-sm font-medium rounded-lg ${inactiveClass}`;
+                malBtn.className = `tab-indicator flex-1 py-2 text-sm font-medium rounded-lg ${activeClass}`;
+                canvasGlow.style.boxShadow = '0 0 40px rgba(74,222,128,0.15), inset 0 0 40px rgba(74,222,128,0.03)';
+            }
+
+            const defControls = getEl('controls-deflection');
+            const malControls = getEl('controls-maltese');
+            if (defControls) defControls.classList.toggle('hidden', tabId !== 'deflection');
+            if (malControls) malControls.classList.toggle('hidden', tabId !== 'maltese');
+        }
+
+        // ── State sync from DOM ────────────────────────────────────
+        function updateState() {
+            const d = state.deflection;
+            const m = state.maltese;
+
+            const defPower = getEl('def_power');
+            const defField = getEl('def_field');
+            const defPolarity = getEl('def_polarity');
+            const defRays = getEl('def_rays');
+            const defRaysVal = getEl('def_rays_val');
+
+            if (defPower) d.power = defPower.checked;
+            if (defField) d.field = defField.checked;
+            if (defPolarity) d.polarity = parseInt(defPolarity.value);
+            if (defRays) { d.rayCount = parseInt(defRays.value); if (defRaysVal) defRaysVal.textContent = d.rayCount; }
+
+            const malFilament = getEl('mal_filament');
+            const malVoltage = getEl('mal_voltage');
+            const malMagnet = getEl('mal_magnet');
+            const malPole = getEl('mal_pole');
+            const malAngle = getEl('mal_angle');
+
+            if (malFilament) m.filament = malFilament.checked;
+            if (malVoltage) m.voltage = malVoltage.checked;
+            if (malMagnet) m.magnet = malMagnet.checked;
+            if (malPole) m.pole = parseInt(malPole.value);
+            if (malAngle) m.angle = parseInt(malAngle.value) * Math.PI / 180;
+        }
+
+        // ── Beam position calculator ──────────────────────────────
+        function beamY(x, startY, coeff, plateStartX, plateEndX) {
+            if (x <= plateStartX) return startY;
+            const offset = x - plateStartX;
+            if (x <= plateEndX) return startY - coeff * offset * offset;
+            const plateWidth = plateEndX - plateStartX;
+            const yEnd = startY - coeff * plateWidth * plateWidth;
+            const dyDx = -2 * coeff * plateWidth;
+            return yEnd + dyDx * (x - plateEndX);
+        }
+
+        // ── Draw Deflection Tube ───────────────────────────────────
+        let dTime = 0;
+
+        function drawDeflection() {
+            const d = state.deflection;
+            const canv = canvas, c = ctx;
+
+            c.clearRect(0, 0, CANVAS_W, CANVAS_H);
+            c.fillStyle = '#080c18';
+            c.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+            const cx = CANVAS_W / 2;
+            const cy = CANVAS_H / 2;
+            const plateStartX = cx - DEFLECTION.PLATE_START_X_OFFSET;
+            const plateEndX = cx + DEFLECTION.PLATE_START_X_OFFSET;
+            const plateYOff = DEFLECTION.PLATE_Y_OFFSET;
+
+            // Grid
+            c.strokeStyle = 'rgba(163, 230, 53, 0.12)';
+            c.lineWidth = 1;
+            c.beginPath();
+            for (let x = plateStartX; x <= plateEndX; x += 25) {
+                c.moveTo(x, cy - plateYOff + 10);
+                c.lineTo(x, cy + plateYOff - 10);
+            }
+            for (let y = cy - plateYOff + 10; y <= cy + plateYOff - 10; y += 25) {
+                c.moveTo(plateStartX, y);
+                c.lineTo(plateEndX, y);
+            }
+            c.stroke();
+
+            // Plates
+            const plateGrad = c.createLinearGradient(plateStartX, cy - plateYOff, plateEndX, cy - plateYOff);
+            plateGrad.addColorStop(0, '#f472b6');
+            plateGrad.addColorStop(0.5, '#ec4899');
+            plateGrad.addColorStop(1, '#f472b6');
+            c.fillStyle = plateGrad;
+            c.fillRect(plateStartX, cy - plateYOff, DEFLECTION.PLATE_WIDTH, 10);
+            c.fillRect(plateStartX, cy + plateYOff - 10, DEFLECTION.PLATE_WIDTH, 10);
+
+            // Charge symbols
+            if (d.field) {
+                c.fillStyle = 'rgba(255,255,255,0.7)';
+                c.font = 'bold 22px monospace';
+                c.textAlign = 'center';
+                c.textBaseline = 'middle';
+                const topSign = d.polarity === 1 ? '+' : '−';
+                const botSign = d.polarity === 1 ? '−' : '+';
+                c.fillText(topSign, cx, cy - plateYOff - 18);
+                c.fillText(botSign, cx, cy + plateYOff + 18);
+            }
+
+            // Cathode rays
+            if (d.power) {
+                const numRays = d.rayCount;
+                const coeff = d.field ? DEFLECTION.PARABOLIC_COEFF * d.polarity : 0;
+
+                for (let r = 0; r < numRays; r++) {
+                    const startY = cy + (r - (numRays - 1) / 2) * DEFLECTION.RAY_SPACING;
+
+                    // Beam path
+                    c.beginPath();
+                    c.moveTo(0, startY);
+                    c.lineTo(plateStartX, startY);
+
+                    for (let x = plateStartX; x <= plateEndX; x += DEFLECTION.DRAW_STEP) {
+                        c.lineTo(x, beamY(x, startY, coeff, plateStartX, plateEndX));
+                    }
+                    c.lineTo(CANVAS_W, beamY(CANVAS_W, startY, coeff, plateStartX, plateEndX));
+
+                    c.strokeStyle = '#39ff14';
+                    c.lineWidth = 2.5;
+                    c.shadowBlur = 18;
+                    c.shadowColor = '#39ff14';
+                    c.stroke();
+
+                    // Particles
+                    c.fillStyle = '#ffffff';
+                    c.shadowBlur = 8;
+                    c.shadowColor = '#39ff14';
+                    for (let i = 0; i < DEFLECTION.PARTICLES_PER_RAY; i++) {
+                        const px = (dTime * DEFLECTION.BEAM_SPEED + i * DEFLECTION.PARTICLE_SPACING + r * DEFLECTION.RAY_OFFSET) % CANVAS_W;
+                        const py = beamY(px, startY, coeff, plateStartX, plateEndX);
+                        c.beginPath();
+                        c.arc(px, py, 3, 0, Math.PI * 2);
+                        c.fill();
+                    }
+                }
+                dTime++;
+                c.shadowBlur = 0;
+            }
+
+            // Tube glass frame
+            c.strokeStyle = 'rgba(203, 213, 225, 0.2)';
+            c.lineWidth = 3;
+            c.beginPath();
+            c.moveTo(0, cy - 20); c.lineTo(100, cy - 150);
+            c.moveTo(0, cy + 20); c.lineTo(100, cy + 150);
+            c.moveTo(CANVAS_W, cy - 200); c.lineTo(CANVAS_W - 50, cy - 200);
+            c.moveTo(CANVAS_W, cy + 200); c.lineTo(CANVAS_W - 50, cy + 200);
+            c.stroke();
+        }
+
+        // ── Maltese Cross path ─────────────────────────────────────
+        function drawMaltesePath(ctx, cx, cy, size) {
+            const w = size * MALTESE.CROSS_NECK_RATIO;
+            const W = size * MALTESE.CROSS_BASE_RATIO;
+            const L = size;
+
+            ctx.beginPath();
+            ctx.moveTo(cx - w, cy - w);
+            ctx.lineTo(cx - W, cy - L); ctx.lineTo(cx + W, cy - L); ctx.lineTo(cx + w, cy - w);
+            ctx.lineTo(cx + L, cy - W); ctx.lineTo(cx + L, cy + W); ctx.lineTo(cx + w, cy + w);
+            ctx.lineTo(cx + W, cy + L); ctx.lineTo(cx - W, cy + L); ctx.lineTo(cx - w, cy + w);
+            ctx.lineTo(cx - L, cy + W); ctx.lineTo(cx - L, cy - W);
+            ctx.closePath();
+        }
+
+        // ── Draw Maltese Cross Tube ────────────────────────────────
+        function drawMaltese() {
+            const m = state.maltese;
+            const c = ctx;
+
+            c.clearRect(0, 0, CANVAS_W, CANVAS_H);
+            c.fillStyle = '#080c18';
+            c.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+            const cx = CANVAS_W / 2;
+            const cy = CANVAS_H / 2;
+            const sr = MALTESE.SCREEN_RADIUS;
+
+            // Magnet animation
+            if (m.magnet) {
+                m.magnetLerp = Math.min(1, m.magnetLerp + MALTESE.MAGNET_SPEED);
+            } else {
+                m.magnetLerp = Math.max(0, m.magnetLerp - MALTESE.MAGNET_SPEED);
+            }
+
+            // Tube outline
+            c.beginPath();
+            c.arc(cx, cy, sr, 0, Math.PI * 2);
+            c.fillStyle = '#0f172a';
+            c.fill();
+            c.lineWidth = 6;
+            c.strokeStyle = 'rgba(148, 163, 184, 0.3)';
+            c.stroke();
+
+            // Clear offscreen canvases
+            yCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+            gCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+
+            // Layer 1: Yellow (filament light)
+            if (m.filament) {
+                yCtx.beginPath();
+                yCtx.arc(cx, cy, sr - 5, 0, Math.PI * 2);
+                const yGrad = yCtx.createRadialGradient(cx, cy, 0, cx, cy, sr);
+                yGrad.addColorStop(0, 'rgba(253, 224, 71, 0.65)');
+                yGrad.addColorStop(1, 'rgba(253, 224, 71, 0.05)');
+                yCtx.fillStyle = yGrad;
+                yCtx.fill();
+
+                yCtx.globalCompositeOperation = 'destination-out';
+                drawMaltesePath(yCtx, cx, cy, MALTESE.CROSS_SIZE);
+                yCtx.fillStyle = 'black';
+                yCtx.fill();
+                yCtx.globalCompositeOperation = 'source-over';
+            }
+
+            // Layer 2: Green (cathode rays)
+            if (m.filament && m.voltage) {
+                const defAngle = m.angle + (m.pole === 1 ? -MALTESE.DEFLECTION_OFFSET : MALTESE.DEFLECTION_OFFSET);
+                const defMag = m.magnetLerp * MALTESE.DEFLECTION_MAG;
+                const ox = Math.cos(defAngle) * defMag;
+                const oy = Math.sin(defAngle) * defMag;
+
+                gCtx.beginPath();
+                gCtx.arc(cx + ox, cy + oy, sr - 5, 0, Math.PI * 2);
+                const gGrad = gCtx.createRadialGradient(cx + ox, cy + oy, 0, cx + ox, cy + oy, sr);
+                gGrad.addColorStop(0, 'rgba(74, 222, 128, 0.75)');
+                gGrad.addColorStop(1, 'rgba(74, 222, 128, 0.05)');
+                gCtx.fillStyle = gGrad;
+                gCtx.fill();
+
+                gCtx.globalCompositeOperation = 'destination-out';
+                drawMaltesePath(gCtx, cx + ox, cy + oy, MALTESE.CROSS_SIZE);
+                gCtx.fillStyle = 'black';
+                gCtx.fill();
+                gCtx.globalCompositeOperation = 'source-over';
+            }
+
+            // Composite both layers
+            c.save();
+            c.globalCompositeOperation = 'lighter';
+            c.drawImage(offscreen.yellow, 0, 0);
+            c.drawImage(offscreen.green, 0, 0);
+            c.restore();
+
+            // Bar magnet
+            if (m.magnetLerp > 0) {
+                c.save();
+                const dist = sr + MALTESE.MAGNET_MIN_DIST + (1 - m.magnetLerp) * MALTESE.MAGNET_SLIDE;
+                c.translate(cx, cy);
+                c.rotate(m.angle);
+                c.translate(dist, 0);
+
+                // Magnet body
+                const magGrad = c.createLinearGradient(0, -MALTESE.MAGNET_HEIGHT / 2, 0, MALTESE.MAGNET_HEIGHT / 2);
+                if (m.pole === 1) {
+                    magGrad.addColorStop(0, '#ef4444');
+                    magGrad.addColorStop(1, '#dc2626');
+                } else {
+                    magGrad.addColorStop(0, '#3b82f6');
+                    magGrad.addColorStop(1, '#2563eb');
+                }
+                c.fillStyle = magGrad;
+                c.fillRect(0, -MALTESE.MAGNET_HEIGHT / 2, MALTESE.MAGNET_WIDTH, MALTESE.MAGNET_HEIGHT);
+
+                // Pole label
+                c.save();
+                c.translate(30, 0);
+                c.rotate(-m.angle);
+                c.fillStyle = 'rgba(255,255,255,0.9)';
+                c.font = 'bold 32px system-ui, sans-serif';
+                c.textAlign = 'center';
+                c.textBaseline = 'middle';
+                c.fillText(m.pole === 1 ? 'U' : 'S', 0, 0);
+                c.restore();
+
+                // Field lines
+                c.strokeStyle = 'rgba(255,255,255,0.25)';
+                c.setLineDash([4, 8]);
+                c.lineWidth = 1.5;
+                c.beginPath();
+                c.moveTo(0, 0); c.lineTo(-80, 0);
+                c.moveTo(0, -15); c.lineTo(-65, -15);
+                c.moveTo(0, 15); c.lineTo(-65, 15);
+                c.stroke();
+                c.setLineDash([]);
+
+                c.restore();
+            }
+        }
+
+        // ── Animation loop ─────────────────────────────────────────
+        function draw() {
+            if (state.tab === 'deflection') {
+                drawDeflection();
+            } else {
+                drawMaltese();
+            }
+            animationId = requestAnimationFrame(draw);
+        }
+
+        // ── Init ──────────────────────────────────────────────────
+        updateState();
+        draw();
+    </script>
+</body>
+</html>
