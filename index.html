@@ -1,564 +1,2126 @@
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Eksperimen Sinar Katod</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        body {
-            background: linear-gradient(135deg, #0a0e1a 0%, #13172e 50%, #0a0e1a 100%);
-            background-size: 400% 400%;
-            animation: bgShift 20s ease infinite;
-        }
-        @keyframes bgShift {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
-        }
-        canvas { image-rendering: optimizeQuality; }
-        .card-glow { box-shadow: 0 0 0 1px rgba(255,255,255,0.05); }
-        .card-glow:hover { box-shadow: 0 0 0 1px rgba(255,255,255,0.1), 0 4px 20px rgba(0,0,0,0.3); }
-        .tab-indicator { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
-        .slide-in { animation: slideIn 0.3s ease-out; }
-        @keyframes slideIn {
-            from { opacity: 0; transform: translateY(8px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        input[type="range"] { -webkit-appearance: none; appearance: none; height: 6px; background: #334155; border-radius: 3px; outline: none; }
-        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 50%; background: linear-gradient(135deg, #3b82f6, #06b6d4); cursor: pointer; border: 2px solid #1e293b; box-shadow: 0 0 8px rgba(59,130,246,0.4); transition: box-shadow 0.2s; }
-        input[type="range"]::-webkit-slider-thumb:hover { box-shadow: 0 0 14px rgba(59,130,246,0.6); }
-        input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: linear-gradient(135deg, #3b82f6, #06b6d4); cursor: pointer; border: 2px solid #1e293b; }
-        select { -webkit-appearance: none; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2394a3b8' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 30px; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>F1 Racing</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+  canvas { display: block; position: absolute; top: 0; left: 0; }
+</style>
 </head>
-<body class="text-slate-100 h-screen overflow-hidden flex flex-col md:flex-row">
+<body>
+<canvas id="c"></canvas>
 
-    <!-- Sidebar -->
-    <div class="w-full md:w-80 bg-slate-900/70 backdrop-blur-xl flex flex-col shadow-2xl z-10 border-r border-slate-700/50 h-1/2 md:h-full overflow-y-auto">
-        <div class="p-5">
-            <div class="flex items-center gap-3 mb-1">
-                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center text-lg font-bold text-white shadow-lg shadow-blue-500/20">⚡</div>
-                <h1 class="text-xl font-bold tracking-tight text-white">Sinar Katod</h1>
-            </div>
-            <p class="text-xs text-slate-500 mb-5 ml-1">Simulasi interaktif sifat sinar katod</p>
+<script>
+// ──────────────────────────────────────────────
+// F1 RACING GAME — Complete single-file experience
+// ──────────────────────────────────────────────
 
-            <!-- Tab buttons -->
-            <div class="flex rounded-xl bg-slate-800/80 p-1 mb-5 border border-slate-700/30">
-                <button id="tab-deflection" class="tab-indicator flex-1 py-2 text-sm font-medium rounded-lg bg-blue-500 text-white shadow-lg shadow-blue-500/20" onclick="switchTab('deflection')">
-                    Tiub Pemesongan
-                </button>
-                <button id="tab-maltese" class="tab-indicator flex-1 py-2 text-sm font-medium rounded-lg text-slate-400 hover:text-white" onclick="switchTab('maltese')">
-                    Palang Maltese
-                </button>
-            </div>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
 
-            <!-- Deflection controls -->
-            <div id="controls-deflection" class="space-y-3 slide-in">
-                <div class="bg-slate-800/40 border border-slate-700/20 card-glow rounded-xl p-4 transition-all duration-200">
-                    <div class="flex justify-between items-center mb-2">
-                        <div class="flex items-center gap-2">
-                            <div class="w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50"></div>
-                            <label class="font-medium text-sm text-slate-200">Suis S₁ &amp; S₂</label>
-                        </div>
-                        <label class="relative inline-flex items-center cursor-pointer">
-                            <input type="checkbox" id="def_power" class="sr-only peer" onchange="updateState()">
-                            <div class="w-10 h-5 bg-slate-600 rounded-full peer-checked:bg-emerald-500 transition-colors duration-300">
-                                <div class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow peer-checked:translate-x-5 transition-transform duration-300"></div>
-                            </div>
-                        </label>
-                    </div>
-                    <p class="text-xs text-slate-500 mb-3">Menghasilkan alur sinar katod (elektron).</p>
-                    <label class="font-medium text-xs text-slate-400 block mb-1.5">Bilangan Alur Sinar:</label>
-                    <div class="flex items-center gap-3">
-                        <input type="range" id="def_rays" min="1" max="5" value="1" step="1" oninput="updateState()">
-                        <span id="def_rays_val" class="text-sm font-semibold text-cyan-400 w-4 tabular-nums">1</span>
-                    </div>
-                </div>
+// ── Resize ───────────────────────────────────
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
 
-                <div class="bg-slate-800/40 border border-slate-700/20 card-glow rounded-xl p-4 transition-all duration-200">
-                    <div class="flex justify-between items-center mb-2">
-                        <div class="flex items-center gap-2">
-                            <div class="w-2 h-2 rounded-full bg-blue-400 shadow-sm shadow-blue-400/50"></div>
-                            <label class="font-medium text-sm text-slate-200">Suis S₃</label>
-                        </div>
-                        <label class="relative inline-flex items-center cursor-pointer">
-                            <input type="checkbox" id="def_field" class="sr-only peer" onchange="updateState()">
-                            <div class="w-10 h-5 bg-slate-600 rounded-full peer-checked:bg-blue-500 transition-colors duration-300">
-                                <div class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow peer-checked:translate-x-5 transition-transform duration-300"></div>
-                            </div>
-                        </label>
-                    </div>
-                    <p class="text-xs text-slate-500 mb-3">Menghidupkan medan elektrik.</p>
-                    <label class="font-medium text-xs text-slate-400 block mb-1.5">Kekutuban Plat:</label>
-                    <select id="def_polarity" onchange="updateState()">
-                        <option value="1">Atas (+), Bawah (−)</option>
-                        <option value="-1">Atas (−), Bawah (+)</option>
-                    </select>
-                </div>
+// ═══════════════════════════════════════════════
+// CONSTANTS
+// ═══════════════════════════════════════════════
+const TOTAL_LAPS = 3;
+const CAR_LENGTH = 18;
+const CAR_WIDTH = 7;
+const MAX_SPEED = 320;       // km/h top speed
+const ACCELERATION = 280;    // km/h per second
+const BRAKE_FORCE = 400;     // km/h per second
+const FRICTION = 60;         // km/h per second (coasting)
+const OFFTRACK_FRICTION = 160;
+const MAX_STEER = 2.8;       // radians per second at low speed
+const MIN_STEER = 0.6;       // radians per second at high speed
+const STEER_SPEED_FALLOFF = 0.6; // how quickly steering drops with speed
+const BARRIER_BOUNCE = 0.4;  // velocity retained on barrier hit
+const GRAVEL_SLOW = 0.5;     // speed multiplier on gravel
 
-                <div class="bg-blue-500/5 border border-blue-500/15 card-glow rounded-xl p-3">
-                    <p class="text-xs text-blue-300/80 leading-relaxed">
-                        <span class="text-blue-400 font-semibold">Pemerhatian:</span> Sinar katod (bercas negatif) tertarik ke arah plat positif, membentuk laluan parabola.
-                    </p>
-                </div>
-            </div>
+// ═══════════════════════════════════════════════
+// AUDIO ENGINE (Web Audio API)
+// ═══════════════════════════════════════════════
+let audioCtx = null;
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
 
-            <!-- Maltese controls -->
-            <div id="controls-maltese" class="space-y-3 hidden slide-in">
-                <div class="bg-slate-800/40 border border-slate-700/20 card-glow rounded-xl p-4 transition-all duration-200">
-                    <div class="flex justify-between items-center mb-2">
-                        <div class="flex items-center gap-2">
-                            <div class="w-2 h-2 rounded-full bg-yellow-400 shadow-sm shadow-yellow-400/50"></div>
-                            <label class="font-medium text-sm text-slate-200">Suis S₁</label>
-                        </div>
-                        <label class="relative inline-flex items-center cursor-pointer">
-                            <input type="checkbox" id="mal_filament" class="sr-only peer" onchange="updateState()">
-                            <div class="w-10 h-5 bg-slate-600 rounded-full peer-checked:bg-yellow-500 transition-colors duration-300">
-                                <div class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow peer-checked:translate-x-5 transition-transform duration-300"></div>
-                            </div>
-                        </label>
-                    </div>
-                    <p class="text-xs text-slate-500">Pemanas filamen — menghasilkan cahaya &amp; bayang.</p>
-                </div>
+let engineOsc = null, engineGain = null;
+let squealOsc = null, squealGain = null;
 
-                <div class="bg-slate-800/40 border border-slate-700/20 card-glow rounded-xl p-4 transition-all duration-200">
-                    <div class="flex justify-between items-center mb-2">
-                        <div class="flex items-center gap-2">
-                            <div class="w-2 h-2 rounded-full bg-green-400 shadow-sm shadow-green-400/50"></div>
-                            <label class="font-medium text-sm text-slate-200">Suis S₂</label>
-                        </div>
-                        <label class="relative inline-flex items-center cursor-pointer">
-                            <input type="checkbox" id="mal_voltage" class="sr-only peer" onchange="updateState()">
-                            <div class="w-10 h-5 bg-slate-600 rounded-full peer-checked:bg-green-500 transition-colors duration-300">
-                                <div class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow peer-checked:translate-x-5 transition-transform duration-300"></div>
-                            </div>
-                        </label>
-                    </div>
-                    <p class="text-xs text-slate-500">Voltan tinggi — memecut elektron / sinar katod.</p>
-                </div>
+function startEngineSound() {
+  if (!audioCtx) return;
+  // Engine oscillator
+  engineOsc = audioCtx.createOscillator();
+  engineGain = audioCtx.createGain();
+  engineOsc.type = 'sawtooth';
+  engineOsc.frequency.value = 40;
+  engineGain.gain.value = 0.06;
+  engineOsc.connect(engineGain);
+  engineGain.connect(audioCtx.destination);
+  engineOsc.start();
 
-                <div class="bg-slate-800/40 border border-slate-700/20 card-glow rounded-xl p-4 transition-all duration-200">
-                    <div class="flex justify-between items-center mb-2">
-                        <div class="flex items-center gap-2">
-                            <div class="w-2 h-2 rounded-full bg-red-400 shadow-sm shadow-red-400/50"></div>
-                            <label class="font-medium text-sm text-slate-200">Magnet Bar</label>
-                        </div>
-                        <label class="relative inline-flex items-center cursor-pointer">
-                            <input type="checkbox" id="mal_magnet" class="sr-only peer" onchange="updateState()">
-                            <div class="w-10 h-5 bg-slate-600 rounded-full peer-checked:bg-red-500 transition-colors duration-300">
-                                <div class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow peer-checked:translate-x-5 transition-transform duration-300"></div>
-                            </div>
-                        </label>
-                    </div>
-                    <label class="font-medium text-xs text-slate-400 block mb-1.5 mt-3">Kedudukan Magnet (darjah):</label>
-                    <input type="range" id="mal_angle" min="0" max="360" value="180" oninput="updateState()">
-                    <label class="font-medium text-xs text-slate-400 block mb-1.5 mt-2">Kutub Magnet (ke arah tiub):</label>
-                    <select id="mal_pole" onchange="updateState()">
-                        <option value="1">Utara (U)</option>
-                        <option value="-1">Selatan (S)</option>
-                    </select>
-                </div>
+  // Tire squeal
+  squealOsc = audioCtx.createOscillator();
+  squealGain = audioCtx.createGain();
+  squealOsc.type = 'triangle';
+  squealOsc.frequency.value = 800;
+  squealGain.gain.value = 0;
+  squealOsc.connect(squealGain);
+  squealGain.connect(audioCtx.destination);
+  squealOsc.start();
+}
 
-                <div class="bg-green-500/5 border border-green-500/15 card-glow rounded-xl p-3">
-                    <p class="text-xs text-green-300/80 leading-relaxed">
-                        <span class="text-green-400 font-semibold">Petua Tangan Kiri Fleming:</span> Pesongan bayang hijau (sinar katod) bergantung pada arah medan magnet. Cahaya kuning tidak terjejas.
-                    </p>
-                </div>
-            </div>
-        </div>
-    </div>
+function updateEngineSound(speedKmh, rpm, sliding) {
+  if (!engineOsc) return;
+  const freq = 35 + (rpm * 120);
+  engineOsc.frequency.setTargetAtTime(freq, audioCtx.currentTime, 0.05);
+  const vol = 0.02 + rpm * 0.08;
+  engineGain.gain.setTargetAtTime(vol, audioCtx.currentTime, 0.05);
 
-    <!-- Canvas area -->
-    <div class="flex-1 relative flex items-center justify-center p-4 md:p-6 h-1/2 md:h-full">
-        <div class="relative w-full max-w-4xl aspect-[4/3] max-h-full">
-            <div id="canvas-glow" class="absolute inset-0 rounded-2xl transition-all duration-700" style="box-shadow: 0 0 40px rgba(59,130,246,0.15), inset 0 0 40px rgba(59,130,246,0.03);"></div>
-            <canvas id="simCanvas" width="800" height="600" class="absolute inset-0 w-full h-full bg-[#080c18] rounded-2xl border border-slate-700/30"></canvas>
-        </div>
-    </div>
+  if (sliding > 0.3) {
+    squealGain.gain.setTargetAtTime(sliding * 0.08, audioCtx.currentTime, 0.02);
+    squealOsc.frequency.setTargetAtTime(600 + sliding * 400, audioCtx.currentTime, 0.02);
+  } else {
+    squealGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+  }
+}
 
-    <script>
-        // ── Constants ───────────────────────────────────────────────
-        const CANVAS_W = 800;
-        const CANVAS_H = 600;
+function playBeep() {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'square';
+  osc.frequency.value = 880;
+  gain.gain.value = 0.1;
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  gain.gain.setTargetAtTime(0, audioCtx.currentTime + 0.05, 0.02);
+  osc.stop(audioCtx.currentTime + 0.15);
+}
 
-        const DEFLECTION = {
-            PLATE_WIDTH: 300,
-            PLATE_Y_OFFSET: 100,
-            PLATE_START_X_OFFSET: 150,
-            PARABOLIC_COEFF: 0.0018,
-            RAY_SPACING: 15,
-            DRAW_STEP: 5,
-            BEAM_SPEED: 5,
-            PARTICLES_PER_RAY: 5,
-            PARTICLE_SPACING: 200,
-            RAY_OFFSET: 60,
-        };
+function playGoBeep() {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'square';
+  osc.frequency.value = 1320;
+  gain.gain.value = 0.15;
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  gain.gain.setTargetAtTime(0, audioCtx.currentTime + 0.1, 0.02);
+  osc.stop(audioCtx.currentTime + 0.3);
+}
 
-        const MALTESE = {
-            SCREEN_RADIUS: 220,
-            CROSS_SIZE: 100,
-            CROSS_NECK_RATIO: 0.15,
-            CROSS_BASE_RATIO: 0.7,
-            MAGNET_MIN_DIST: 20,
-            MAGNET_SLIDE: 200,
-            DEFLECTION_MAG: 70,
-            DEFLECTION_OFFSET: Math.PI / 2,
-            MAGNET_SPEED: 0.05,
-            MAGNET_WIDTH: 150,
-            MAGNET_HEIGHT: 80,
-        };
+// ═══════════════════════════════════════════════
+// TRACK DEFINITION — Waypoints for a proper F1 circuit
+// ═══════════════════════════════════════════════
+// Each waypoint: {x, y, w (track half-width), curbL, curbR}
+// curbL/R: 0=none, 1=red/white curb present
+const TRACK_POINTS = [
+  // Start/finish straight (going right→)
+  {x: 0,    y: 0,    w: 16, curbL: 0, curbR: 0},  // 0  — S/F line
+  {x: 100,  y: 0,    w: 16, curbL: 0, curbR: 0},  // 1
+  {x: 200,  y: 0,    w: 16, curbL: 0, curbR: 0},  // 2
+  {x: 300,  y: 0,    w: 16, curbL: 0, curbR: 0},  // 3
+  {x: 380,  y: 0,    w: 16, curbL: 0, curbR: 0},  // 4  — braking for T1
 
-        // ── State ──────────────────────────────────────────────────
-        const state = {
-            tab: 'deflection',
-            deflection: { power: false, field: false, polarity: 1, rayCount: 1 },
-            maltese: { filament: false, voltage: false, magnet: false, pole: 1, magnetLerp: 0, angle: Math.PI },
-        };
+  // T1 — fast right sweeper
+  {x: 440,  y: 30,   w: 17, curbL: 0, curbR: 1},  // 5
+  {x: 500,  y: 80,   w: 17, curbL: 0, curbR: 1},  // 6  — apex
+  {x: 540,  y: 150,  w: 16, curbL: 0, curbR: 1},  // 7  — exit
 
-        // ── Canvas setup ───────────────────────────────────────────
-        const canvas = document.getElementById('simCanvas');
-        const ctx = canvas.getContext('2d');
-        const canvasGlow = document.getElementById('canvas-glow');
-        let animationId;
+  // Short straight
+  {x: 570,  y: 240,  w: 16, curbL: 0, curbR: 0},  // 8
+  {x: 590,  y: 330,  w: 16, curbL: 1, curbR: 0},  // 9  — braking for T2
 
-        const offscreen = {
-            yellow: (() => { const c = document.createElement('canvas'); c.width = CANVAS_W; c.height = CANVAS_H; return c; })(),
-            green: (() => { const c = document.createElement('canvas'); c.width = CANVAS_W; c.height = CANVAS_H; return c; })(),
-        };
-        const yCtx = offscreen.yellow.getContext('2d');
-        const gCtx = offscreen.green.getContext('2d');
+  // T2-3 — left-right chicane
+  {x: 560,  y: 380,  w: 16, curbL: 1, curbR: 1},  // 10 — left apex
+  {x: 520,  y: 410,  w: 14, curbL: 0, curbR: 1},  // 11 — right apex
+  {x: 490,  y: 450,  w: 15, curbL: 1, curbR: 0},  // 12 — exit
 
-        // ── DOM helpers with null guards ───────────────────────────
-        function getEl(id) {
-            const el = document.getElementById(id);
-            if (!el) console.error(`Element #${id} not found`);
-            return el;
+  // Short run to esses
+  {x: 460,  y: 500,  w: 15, curbL: 0, curbR: 0},  // 13
+  {x: 410,  y: 540,  w: 15, curbL: 0, curbR: 1},  // 14 — T4 right
+
+  // T4-5-6 — Esses section
+  {x: 350,  y: 560,  w: 14, curbL: 1, curbR: 0},  // 15 — T5 left
+  {x: 280,  y: 540,  w: 14, curbL: 0, curbR: 1},  // 16 — T6 right
+  {x: 220,  y: 510,  w: 14, curbL: 1, curbR: 0},  // 17 — T7 left
+  {x: 170,  y: 530,  w: 15, curbL: 0, curbR: 1},  // 18 — T8 right onto...
+
+  // Long sweeping right (T9)
+  {x: 130,  y: 580,  w: 16, curbL: 0, curbR: 1},  // 19
+  {x: 100,  y: 650,  w: 17, curbL: 0, curbR: 1},  // 20 — apex
+  {x: 120,  y: 730,  w: 17, curbL: 0, curbR: 1},  // 21 — exit
+  {x: 160,  y: 800,  w: 16, curbL: 0, curbR: 0},  // 22
+
+  // Straight-ish uphill section
+  {x: 220,  y: 850,  w: 16, curbL: 0, curbR: 0},  // 23
+  {x: 290,  y: 880,  w: 16, curbL: 0, curbR: 0},  // 24 — braking for T10
+
+  // T10 — tight left hairpin
+  {x: 310,  y: 930,  w: 18, curbL: 1, curbR: 0},  // 25 — entry
+  {x: 290,  y: 990,  w: 20, curbL: 1, curbR: 1},  // 26 — apex (wide for hairpin)
+  {x: 250,  y: 1040, w: 17, curbL: 0, curbR: 1},  // 27 — exit
+
+  // Short straight
+  {x: 200,  y: 1070, w: 16, curbL: 0, curbR: 0},  // 28
+  {x: 140,  y: 1080, w: 16, curbL: 0, curbR: 0},  // 29 — T11 entry
+
+  // T11-12 — right-left flick
+  {x: 100,  y: 1050, w: 15, curbL: 0, curbR: 1},  // 30 — right
+  {x: 70,  y: 1010,  w: 15, curbL: 1, curbR: 0},  // 31 — left
+  {x: 60,  y: 960,  w: 16, curbL: 0, curbR: 0},  // 32 — exit
+
+  // Another straight section
+  {x: 50,  y: 880,  w: 16, curbL: 0, curbR: 0},  // 33
+  {x: 40,  y: 780,  w: 16, curbL: 0, curbR: 0},  // 34 — T13 entry
+
+  // T13 — medium right
+  {x: 60,  y: 720,  w: 16, curbL: 0, curbR: 1},  // 35
+  {x: 110, y: 670,  w: 16, curbL: 0, curbR: 1},  // 36 — apex
+  {x: 170, y: 630,  w: 16, curbL: 0, curbR: 0},  // 37 — exit
+
+  // Run toward final sector
+  {x: 240, y: 600,  w: 16, curbL: 0, curbR: 0},  // 38
+  {x: 290, y: 540,  w: 16, curbL: 0, curbR: 0},  // 39
+  {x: 320, y: 460,  w: 16, curbL: 0, curbR: 0},  // 40
+  {x: 320, y: 370,  w: 16, curbL: 0, curbR: 0},  // 41 — braking for T14
+
+  // T14-15 — final chicane onto main straight
+  {x: 290, y: 310,  w: 16, curbL: 1, curbR: 1},  // 42 — left
+  {x: 240, y: 280,  w: 14, curbL: 0, curbR: 1},  // 43 — right (tight)
+  {x: 180, y: 260,  w: 15, curbL: 1, curbR: 0},  // 44 — exit onto straight
+  {x: 110, y: 240,  w: 16, curbL: 0, curbR: 0},  // 45
+
+  // Back onto main straight (goes leftward to close loop)
+  {x: 30,  y: 200,  w: 16, curbL: 0, curbR: 0},  // 46
+  {x: -20, y: 150,  w: 16, curbL: 0, curbR: 0},  // 47
+  {x: -40, y: 100,  w: 16, curbL: 0, curbR: 0},  // 48
+  {x: -20, y: 50,   w: 16, curbL: 0, curbR: 0},  // 49
+  {x: 0,   y: 0,    w: 16, curbL: 0, curbR: 0},  // 50 — back to S/F (closed loop)
+];
+
+// ═══════════════════════════════════════════════
+// CATMULL-ROM SPLINE INTERPOLATION
+// ═══════════════════════════════════════════════
+function catmullRom(p0, p1, p2, p3, t) {
+  const t2 = t * t, t3 = t2 * t;
+  return {
+    x: 0.5 * ((2*p1.x) + (-p0.x + p2.x)*t + (2*p0.x - 5*p1.x + 4*p2.x - p3.x)*t2 + (-p0.x + 3*p1.x - 3*p2.x + p3.x)*t3),
+    y: 0.5 * ((2*p1.y) + (-p0.y + p2.y)*t + (2*p0.y - 5*p1.y + 4*p2.y - p3.y)*t2 + (-p0.y + 3*p1.y - 3*p2.y + p3.y)*t3)
+  };
+}
+
+function interpolateTrack(points, segmentsPerSpan) {
+  const result = [];
+  const n = points.length;
+  for (let i = 0; i < n; i++) {
+    const p0 = points[(i - 1 + n) % n];
+    const p1 = points[i];
+    const p2 = points[(i + 1) % n];
+    const p3 = points[(i + 2) % n];
+    for (let s = 0; s < segmentsPerSpan; s++) {
+      const t = s / segmentsPerSpan;
+      const pos = catmullRom(p0, p1, p2, p3, t);
+      // Interpolate widths and curbs
+      const w = p1.w + (p2.w - p1.w) * t;
+      const curbL = t < 0.5 ? p1.curbL : p2.curbL;
+      const curbR = t < 0.5 ? p1.curbR : p2.curbR;
+      result.push({ x: pos.x, y: pos.y, w, curbL, curbR });
+    }
+  }
+  return result;
+}
+
+// Generate high-resolution track centerline
+const TRACK = interpolateTrack(TRACK_POINTS, 16); // ~16*50 = 800 segments
+
+// Precompute left/right edge positions for each track segment
+function computeTrackEdges(track) {
+  const leftEdge = [];
+  const rightEdge = [];
+  const normals = [];
+
+  for (let i = 0; i < track.length; i++) {
+    const prev = track[(i - 1 + track.length) % track.length];
+    const next = track[(i + 1) % track.length];
+    const dx = next.x - prev.x;
+    const dy = next.y - prev.y;
+    const len = Math.sqrt(dx * dx + dy * dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+    normals.push({ x: nx, y: ny });
+    const cp = track[i];
+    const w = cp.w;
+    leftEdge.push({ x: cp.x + nx * w, y: cp.y + ny * w });
+    rightEdge.push({ x: cp.x - nx * w, y: cp.y - ny * w });
+  }
+  return { leftEdge, rightEdge, normals };
+}
+
+const EDGES = computeTrackEdges(TRACK);
+
+// ═══════════════════════════════════════════════
+// GAME STATE
+// ═══════════════════════════════════════════════
+const STATE = { MENU: 'menu', COUNTDOWN: 'countdown', RACING: 'racing', FINISHED: 'finished' };
+let gameState = STATE.MENU;
+let countdownTimer = 0;
+let countdownValue = 3;
+let raceTime = 0;
+let lapTimes = [];
+let currentLapStart = 0;
+let bestLap = Infinity;
+let currentLap = 0;
+
+// Car state
+let car = {
+  x: 0, y: 0,           // world position
+  angle: 0,              // heading in radians (0 = right)
+  speed: 0,              // current speed in km/h
+  steerAngle: 0,         // current steering angle
+  gear: 1,
+  rpm: 0,
+  drsActive: false,
+  drsAvailable: false,
+  onTrack: true,
+  trackSegIdx: 0,        // nearest track segment index
+  slideAmount: 0,        // how much the car is sliding laterally
+};
+
+// Camera
+let camera = {
+  x: 0, y: 0,
+  zoom: 1.0,
+  targetZoom: 1.0,
+};
+
+// Particles
+let particles = [];
+let skidmarks = [];
+
+// Input state
+const keys = {};
+let inputSteer = 0;
+let inputThrottle = 0;
+let inputBrake = 0;
+
+// ═══════════════════════════════════════════════
+// INPUT HANDLING
+// ═══════════════════════════════════════════════
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (gameState === STATE.MENU) startGame();
+    else if (gameState === STATE.RACING) car.drsActive = car.drsAvailable && car.speed > 200;
+  }
+  if (e.code === 'KeyR') {
+    if (gameState === STATE.RACING) { resetGame(); }
+    else if (gameState === STATE.FINISHED) { startGame(); }
+  }
+  initAudio();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+// Touch controls
+let touchLeft = false, touchRight = false, touchUp = false, touchDown = false;
+let touchDrs = false;
+
+function updateTouchFromTouches(touches) {
+  touchLeft = false; touchRight = false; touchUp = false; touchDown = false; touchDrs = false;
+  const w = canvas.width, h = canvas.height;
+  for (let i = 0; i < touches.length; i++) {
+    const tx = touches[i].clientX, ty = touches[i].clientY;
+    if (ty > h * 0.60) {
+      if (tx < w * 0.35) touchLeft = true;
+      else if (tx > w * 0.65) touchRight = true;
+      else if (ty < h * 0.80) touchUp = true;
+      else touchDown = true;
+    }
+    if (tx > w * 0.82 && ty < h * 0.14) touchDrs = true;
+  }
+}
+
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  initAudio();
+  if (gameState === STATE.MENU) { startGame(); return; }
+  if (gameState === STATE.FINISHED) { startGame(); return; }
+  updateTouchFromTouches(e.touches);
+  if (touchDrs && gameState === STATE.RACING && car.drsAvailable && car.speed > 200) {
+    car.drsActive = !car.drsActive;
+  }
+}, { passive: false });
+
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  updateTouchFromTouches(e.touches);
+}, { passive: false });
+
+canvas.addEventListener('touchend', e => {
+  e.preventDefault();
+  updateTouchFromTouches(e.touches);
+}, { passive: false });
+
+canvas.addEventListener('touchcancel', e => {
+  touchLeft = false; touchRight = false; touchUp = false; touchDown = false; touchDrs = false;
+}, { passive: false });
+
+// ═══════════════════════════════════════════════
+// HELPER FUNCTIONS
+// ═══════════════════════════════════════════════
+function dist(a, b) {
+  return Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
+}
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function angleDiff(a, b) {
+  let d = b - a;
+  while (d > Math.PI) d -= 2 * Math.PI;
+  while (d < -Math.PI) d += 2 * Math.PI;
+  return d;
+}
+
+function roundRectPath(c, x, y, w, h, r) {
+  c.moveTo(x + r, y);
+  c.lineTo(x + w - r, y);
+  c.arcTo(x + w, y, x + w, y + r, r);
+  c.lineTo(x + w, y + h - r);
+  c.arcTo(x + w, y + h, x + w - r, y + h, r);
+  c.lineTo(x + r, y + h);
+  c.arcTo(x, y + h, x, y + h - r, r);
+  c.lineTo(x, y + r);
+  c.arcTo(x, y, x + r, y, r);
+  c.closePath();
+}
+
+function pointToSegmentDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.sqrt((px - ax) ** 2 + (py - ay) ** 2);
+  let t = ((px - ax) * dx + (py - ay) * dy) / lenSq;
+  t = clamp(t, 0, 1);
+  return Math.sqrt((px - (ax + t * dx)) ** 2 + (py - (ay + t * dy)) ** 2);
+}
+
+// ═══════════════════════════════════════════════
+// TRACK QUERIES
+// ═══════════════════════════════════════════════
+function findNearestTrackSegment(cx, cy) {
+  let bestDist = Infinity, bestIdx = 0;
+  // Search nearby rather than all 800 segments each frame
+  const searchStart = car.trackSegIdx;
+  const searchRange = 40;
+  for (let i = searchStart - searchRange; i <= searchStart + searchRange; i++) {
+    const idx = ((i % TRACK.length) + TRACK.length) % TRACK.length;
+    const seg = TRACK[idx];
+    const d = (cx - seg.x) ** 2 + (cy - seg.y) ** 2;
+    if (d < bestDist) { bestDist = d; bestIdx = idx; }
+  }
+  return bestIdx;
+}
+
+function isOnTrack(cx, cy, segIdx) {
+  // Check distance from track centerline at this segment
+  const seg = TRACK[segIdx];
+  const n = EDGES.normals[segIdx];
+  const dx = cx - seg.x, dy = cy - seg.y;
+  const lateral = Math.abs(dx * n.x + dy * n.y);
+  return lateral < seg.w + 4; // slight margin
+}
+
+function isOnGravel(cx, cy, segIdx) {
+  const seg = TRACK[segIdx];
+  const n = EDGES.normals[segIdx];
+  const dx = cx - seg.x, dy = cy - seg.y;
+  const lateral = Math.abs(dx * n.x + dy * n.y);
+  return lateral >= seg.w + 4 && lateral < seg.w + 16;
+}
+
+function checkBarrierCollision(cx, cy, segIdx) {
+  const seg = TRACK[segIdx];
+  const n = EDGES.normals[segIdx];
+  const dx = cx - seg.x, dy = cy - seg.y;
+  const lateral = Math.abs(dx * n.x + dy * n.y);
+  return lateral > seg.w + 16;
+}
+
+// ═══════════════════════════════════════════════
+// START/FINISH LINE DETECTION
+// ═══════════════════════════════════════════════
+const SF_IDX = 0; // Track segment index for S/F line
+let lapCooldown = 0; // prevents double-counting
+
+function checkLapCrossing(prevX, prevY, newX, newY) {
+  // S/F line: perpendicular to track direction at segment 0
+  const sf = TRACK[SF_IDX];
+  const next = TRACK[(SF_IDX + 1) % TRACK.length];
+  const prevSf = TRACK[(SF_IDX - 1 + TRACK.length) % TRACK.length];
+
+  // Track direction at S/F
+  const tdx = next.x - prevSf.x;
+  const tdy = next.y - prevSf.y;
+  const tlen = Math.sqrt(tdx * tdx + tdy * tdy) || 1;
+  const tux = tdx / tlen;
+  const tuy = tdy / tlen;
+
+  // Normal pointing "forward" across the line (perpendicular to track)
+  // We use the perpendicular that aligns with forward travel direction
+  const nx = -tuy;
+  const ny = tux;
+
+  // Signed distance from S/F line along the forward normal
+  const prevDist = (prevX - sf.x) * nx + (prevY - sf.y) * ny;
+  const newDist = (newX - sf.x) * nx + (newY - sf.y) * ny;
+
+  // Car must cross from negative to positive (crossing the line forward)
+  // and be within track bounds
+  if (prevDist < -2 && newDist >= 2 && lapCooldown <= 0) {
+    // Verify car is near the S/F line (within track width + margin)
+    const alongTrack = Math.abs((newX - sf.x) * tux + (newY - sf.y) * tuy);
+    if (alongTrack < sf.w + 10) {
+      lapCooldown = 2.0; // 2 second cooldown
+      return true;
+    }
+  }
+  return false;
+}
+
+// ═══════════════════════════════════════════════
+// GAME FLOW
+// ═══════════════════════════════════════════════
+function resetGame() {
+  car.x = TRACK[SF_IDX].x + 15;
+  car.y = TRACK[SF_IDX].y;
+  car.angle = Math.atan2(
+    TRACK[(SF_IDX + 1) % TRACK.length].y - TRACK[SF_IDX].y,
+    TRACK[(SF_IDX + 1) % TRACK.length].x - TRACK[SF_IDX].x
+  );
+  car.speed = 0;
+  car.steerAngle = 0;
+  car.gear = 1;
+  car.rpm = 0;
+  car.drsActive = false;
+  car.drsAvailable = false;
+  car.onTrack = true;
+  car.trackSegIdx = SF_IDX;
+  car.slideAmount = 0;
+  raceTime = 0;
+  lapTimes = [];
+  currentLapStart = 0;
+  bestLap = Infinity;
+  currentLap = 0;
+  lapCooldown = 0;
+  particles = [];
+  skidmarks = [];
+  camera.x = car.x;
+  camera.y = car.y;
+  camera.zoom = 1.0;
+}
+
+function startGame() {
+  resetGame();
+  gameState = STATE.COUNTDOWN;
+  countdownTimer = 3.5; // 3 beeps then GO
+  countdownValue = 3;
+}
+
+function finishLap() {
+  const lapTime = raceTime - currentLapStart;
+  lapTimes.push(lapTime);
+  if (lapTime < bestLap) bestLap = lapTime;
+  currentLapStart = raceTime;
+  currentLap++;
+  if (currentLap >= TOTAL_LAPS) {
+    gameState = STATE.FINISHED;
+    car.speed = 0;
+  }
+}
+
+// ═══════════════════════════════════════════════
+// PHYSICS UPDATE
+// ═══════════════════════════════════════════════
+function updatePhysics(dt) {
+  if (gameState !== STATE.RACING) return;
+
+  // Clamp dt to prevent jumps
+  const dtc = Math.min(dt, 0.05);
+
+  // ── Input processing ──────────────────────
+  inputSteer = 0;
+  inputThrottle = 0;
+  inputBrake = 0;
+
+  if (keys['ArrowLeft'] || keys['KeyA'] || touchLeft) inputSteer = -1;
+  if (keys['ArrowRight'] || keys['KeyD'] || touchRight) inputSteer = 1;
+  if (keys['ArrowUp'] || keys['KeyW'] || touchUp) inputThrottle = 1;
+  if (keys['ArrowDown'] || keys['KeyS'] || touchDown) inputBrake = 1;
+
+  // ── Acceleration / Braking ────────────────
+  const speedFactor = car.speed / MAX_SPEED;
+  const accelForce = ACCELERATION * (1 - speedFactor * 0.7); // diminishing at high speed
+  if (inputThrottle > 0) {
+    car.speed += accelForce * dtc;
+  }
+  if (inputBrake > 0) {
+    car.speed -= BRAKE_FORCE * dtc;
+  }
+  // Natural friction (engine braking)
+  if (inputThrottle === 0 && inputBrake === 0) {
+    car.speed -= FRICTION * dtc;
+  }
+
+  // Off-track penalty
+  car.onTrack = isOnTrack(car.x, car.y, car.trackSegIdx);
+  if (!car.onTrack) {
+    if (isOnGravel(car.x, car.y, car.trackSegIdx)) {
+      car.speed -= OFFTRACK_FRICTION * dtc * 2;
+      car.speed *= Math.pow(GRAVEL_SLOW, dtc);
+    } else {
+      car.speed -= OFFTRACK_FRICTION * dtc;
+    }
+    // Spawn dust
+    if (car.speed > 30 && Math.random() < 0.5) {
+      particles.push({
+        x: car.x + (Math.random() - 0.5) * CAR_WIDTH,
+        y: car.y + (Math.random() - 0.5) * CAR_LENGTH,
+        vx: (Math.random() - 0.5) * 20,
+        vy: (Math.random() - 0.5) * 20,
+        life: 0.6 + Math.random() * 0.4,
+        maxLife: 0.6 + Math.random() * 0.4,
+        color: '#b8a070',
+        size: 2 + Math.random() * 3,
+      });
+    }
+  }
+
+  // Clamp speed
+  car.speed = clamp(car.speed, 0, MAX_SPEED + (car.drsActive ? 15 : 0));
+
+  // ── Steering ──────────────────────────────
+  const steerRate = lerp(MAX_STEER, MIN_STEER, Math.pow(speedFactor, STEER_SPEED_FALLOFF));
+  if (inputSteer !== 0) {
+    car.steerAngle = clamp(
+      car.steerAngle + inputSteer * steerRate * dtc * 3,
+      -0.7, 0.7
+    );
+  } else {
+    // Return steering to center
+    car.steerAngle = lerp(car.steerAngle, 0, 8 * dtc);
+  }
+
+  // ── Apply movement ────────────────────────
+  if (car.speed > 0.5) {
+    const speedMs = car.speed / 3.6; // km/h to m/s (scaled)
+
+    // Lateral grip — how much of the steering actually translates to turning
+    const grip = clamp(1 - (car.speed / MAX_SPEED) * 0.5, 0.3, 1);
+    const turnRate = car.steerAngle * grip * (speedMs / 40);
+
+    // Check if sliding
+    const expectedTurn = car.steerAngle * (speedMs / 40);
+    const actualTurn = turnRate;
+    car.slideAmount = clamp(Math.abs(expectedTurn - actualTurn) * 3, 0, 1);
+
+    car.angle += turnRate * dtc;
+
+    // Forward movement
+    car.x += Math.cos(car.angle) * speedMs * dtc;
+    car.y += Math.sin(car.angle) * speedMs * dtc;
+  }
+
+  // ── Barrier collision ─────────────────────
+  if (checkBarrierCollision(car.x, car.y, car.trackSegIdx)) {
+    // Push car back to barrier edge
+    const seg = TRACK[car.trackSegIdx];
+    const n = EDGES.normals[car.trackSegIdx];
+    const dx = car.x - seg.x, dy = car.y - seg.y;
+    const lateral = dx * n.x + dy * n.y;
+    const sign = lateral > 0 ? 1 : -1;
+    const barrierDist = seg.w + 16 - 2; // 2 units inside barrier
+    car.x = seg.x + n.x * sign * barrierDist;
+    car.y = seg.y + n.y * sign * barrierDist;
+    car.speed *= BARRIER_BOUNCE;
+    car.steerAngle *= 0.5;
+    // Spawn debris
+    for (let i = 0; i < 8; i++) {
+      particles.push({
+        x: car.x + (Math.random() - 0.5) * CAR_WIDTH,
+        y: car.y + (Math.random() - 0.5) * CAR_LENGTH,
+        vx: (Math.random() - 0.5) * 60,
+        vy: (Math.random() - 0.5) * 60,
+        life: 0.3 + Math.random() * 0.5,
+        maxLife: 0.3 + Math.random() * 0.5,
+        color: Math.random() < 0.5 ? '#ff4444' : '#cccccc',
+        size: 1 + Math.random() * 2,
+      });
+    }
+  }
+
+  // ── Skidmarks ─────────────────────────────
+  if (car.slideAmount > 0.5 && car.speed > 40) {
+    skidmarks.push({
+      x: car.x, y: car.y,
+      angle: car.angle,
+      life: 3.0,
+      maxLife: 3.0,
+    });
+  }
+  // Limit skidmarks
+  if (skidmarks.length > 500) skidmarks.shift();
+
+  // ── DRS ───────────────────────────────────
+  car.drsAvailable = car.onTrack && car.speed > 180;
+  if (!car.drsAvailable) car.drsActive = false;
+
+  // ── Gear & RPM ────────────────────────────
+  const gearSpeeds = [0, 50, 90, 130, 170, 210, 250, 280, 999];
+  for (let g = 1; g <= 8; g++) {
+    if (car.speed >= gearSpeeds[g - 1] && car.speed < gearSpeeds[g]) {
+      car.gear = g;
+      car.rpm = (car.speed - gearSpeeds[g - 1]) / (gearSpeeds[g] - gearSpeeds[g - 1]);
+      break;
+    }
+  }
+  if (car.speed < 10) car.rpm = 0.15;
+
+  // ── Track segment tracking ────────────────
+  car.trackSegIdx = findNearestTrackSegment(car.x, car.y);
+
+  // ── Lap detection ─────────────────────────
+  const prevX = car.x - Math.cos(car.angle) * car.speed / 3.6 * dtc;
+  const prevY = car.y - Math.sin(car.angle) * car.speed / 3.6 * dtc;
+  if (lapCooldown > 0) lapCooldown -= dt;
+  if (checkLapCrossing(prevX, prevY, car.x, car.y)) {
+    finishLap();
+  }
+}
+
+// ═══════════════════════════════════════════════
+// CAMERA UPDATE
+// ═══════════════════════════════════════════════
+function updateCamera(dt) {
+  // Look ahead in the direction of travel
+  const lookAhead = 60 + car.speed * 0.4;
+  const targetX = car.x + Math.cos(car.angle) * lookAhead;
+  const targetY = car.y + Math.sin(car.angle) * lookAhead;
+
+  camera.x = lerp(camera.x, targetX, 4 * dt);
+  camera.y = lerp(camera.y, targetY, 4 * dt);
+
+  // Zoom out at high speed
+  camera.targetZoom = lerp(1.0, 0.55, car.speed / MAX_SPEED);
+  camera.zoom = lerp(camera.zoom, camera.targetZoom, 3 * dt);
+}
+
+// ═══════════════════════════════════════════════
+// PARTICLES UPDATE
+// ═══════════════════════════════════════════════
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+  for (let i = skidmarks.length - 1; i >= 0; i--) {
+    skidmarks[i].life -= dt;
+    if (skidmarks[i].life <= 0) skidmarks.splice(i, 1);
+  }
+}
+
+// ═══════════════════════════════════════════════
+// RENDERING — Coordinate transforms
+// ═══════════════════════════════════════════════
+function worldToScreen(wx, wy) {
+  return {
+    x: canvas.width / 2 + (wx - camera.x) * camera.zoom,
+    y: canvas.height / 2 + (wy - camera.y) * camera.zoom,
+  };
+}
+
+function isVisible(wx, wy, margin = 100) {
+  const s = worldToScreen(wx, wy);
+  return s.x > -margin && s.x < canvas.width + margin &&
+         s.y > -margin && s.y < canvas.height + margin;
+}
+
+// ═══════════════════════════════════════════════
+// RENDERING — Environment
+// ═══════════════════════════════════════════════
+
+// ── Grass background ─────────────────────────
+function drawGrass() {
+  // Base green
+  ctx.fillStyle = '#3d7a2f';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Simple mowed-grass stripe pattern in screen space (faster than per-patch)
+  const viewW = canvas.width / camera.zoom;
+  const viewH = canvas.height / camera.zoom;
+  const vx = camera.x - viewW / 2;
+  const vy = camera.y - viewH / 2;
+
+  // Alternating light/dark stripes aligned with world
+  const stripeWidth = 60; // world units
+  const startWX = Math.floor(vx / stripeWidth) * stripeWidth;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, canvas.width, canvas.height);
+  ctx.clip();
+
+  for (let wx = startWX; wx < vx + viewW; wx += stripeWidth) {
+    const sx = (wx - vx) * camera.zoom;
+    const shade = ((Math.sin(wx * 0.05) * 0.5 + 0.5) * 15) | 0;
+    ctx.fillStyle = `rgb(${55-shade},${115-shade},${42-shade})`;
+    ctx.fillRect(sx, 0, stripeWidth * camera.zoom + 2, canvas.height);
+  }
+
+  ctx.restore();
+}
+
+// ── Runoff / Gravel traps ────────────────────
+function drawRunoff() {
+  for (let i = 0; i < TRACK.length; i++) {
+    const cp = TRACK[i];
+    if (!isVisible(cp.x, cp.y, 200)) continue;
+    const w = cp.w;
+    const n = EDGES.normals[i];
+
+    // Draw runoff on both sides
+    for (const side of [-1, 1]) {
+      const hasCurb = side === -1 ? cp.curbL : cp.curbR;
+      const runoffW = hasCurb ? 14 : 8;
+      if (runoffW < 6) continue;
+
+      const innerDist = w + 4;
+      const outerDist = w + 4 + runoffW;
+
+      const s1 = worldToScreen(cp.x + n.x * side * innerDist, cp.y + n.y * side * innerDist);
+      const s2 = worldToScreen(cp.x + n.x * side * outerDist, cp.y + n.y * side * outerDist);
+
+      ctx.fillStyle = hasCurb ? '#c8b080' : '#9b8c70';
+      ctx.strokeStyle = hasCurb ? '#c8b080' : '#9b8c70';
+      ctx.lineWidth = (outerDist - innerDist) * camera.zoom;
+      ctx.beginPath();
+      ctx.moveTo(s1.x, s1.y);
+      ctx.lineTo(s2.x, s2.y);
+      ctx.stroke();
+    }
+  }
+}
+
+// ── Track surface ────────────────────────────
+function drawTrackSurface() {
+  // Draw track as filled polygon strip
+  ctx.beginPath();
+  const firstL = worldToScreen(EDGES.leftEdge[0].x, EDGES.leftEdge[0].y);
+  ctx.moveTo(firstL.x, firstL.y);
+
+  for (let i = 0; i < EDGES.leftEdge.length; i++) {
+    const s = worldToScreen(EDGES.leftEdge[i].x, EDGES.leftEdge[i].y);
+    ctx.lineTo(s.x, s.y);
+  }
+  // Go backward along right edge
+  for (let i = EDGES.rightEdge.length - 1; i >= 0; i--) {
+    const s = worldToScreen(EDGES.rightEdge[i].x, EDGES.rightEdge[i].y);
+    ctx.lineTo(s.x, s.y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#3a3a3a';
+  ctx.fill();
+
+  // Racing line — slightly darker center strip
+  ctx.beginPath();
+  const firstC = worldToScreen(TRACK[0].x, TRACK[0].y);
+  ctx.moveTo(firstC.x, firstC.y);
+  for (let i = 1; i < TRACK.length; i += 2) {
+    const s = worldToScreen(TRACK[i].x, TRACK[i].y);
+    ctx.lineTo(s.x, s.y);
+  }
+  ctx.strokeStyle = '#333333';
+  ctx.lineWidth = 3 * camera.zoom;
+  ctx.stroke();
+}
+
+// ── Curbs ────────────────────────────────────
+function drawCurbs() {
+  for (let i = 0; i < TRACK.length; i++) {
+    const cp = TRACK[i];
+    if (!isVisible(cp.x, cp.y, 120)) continue;
+    const w = cp.w;
+    const n = EDGES.normals[i];
+
+    for (const side of [-1, 1]) {
+      const hasCurb = side === -1 ? cp.curbL : cp.curbR;
+      if (!hasCurb) continue;
+
+      const curbInner = w;
+      const curbOuter = w + 4;
+      const sgn = side;
+
+      // Draw alternating red/white segments
+      const curbLength = 8;
+      const numSegments = 4;
+      for (let s = 0; s < numSegments; s++) {
+        const t1 = s / numSegments;
+        const t2 = (s + 1) / numSegments;
+
+        const ax = cp.x + n.x * sgn * curbInner;
+        const ay = cp.y + n.y * sgn * curbInner;
+        const bx = cp.x + n.x * sgn * curbInner;
+        const by = cp.y + n.y * sgn * curbInner;
+        const cx = cp.x + n.x * sgn * curbOuter;
+        const cy = cp.y + n.y * sgn * curbOuter;
+        const dx = cp.x + n.x * sgn * curbOuter;
+        const dy = cp.y + n.y * sgn * curbOuter;
+
+        const sa = worldToScreen(ax, ay);
+        const sb = worldToScreen(bx, by);
+        const sc = worldToScreen(cx, cy);
+        const sd = worldToScreen(dx, dy);
+
+        const isRed = s % 2 === 0;
+        ctx.fillStyle = isRed ? '#dd2222' : '#f5f5f5';
+        ctx.beginPath();
+        ctx.moveTo(sa.x, sa.y);
+        ctx.lineTo(sb.x, sb.y);
+        ctx.lineTo(sd.x, sd.y);
+        ctx.lineTo(sc.x, sc.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+}
+
+// ── White edge lines ─────────────────────────
+function drawTrackLines() {
+  for (const edge of [EDGES.leftEdge, EDGES.rightEdge]) {
+    ctx.beginPath();
+    const first = worldToScreen(edge[0].x, edge[0].y);
+    ctx.moveTo(first.x, first.y);
+    for (let i = 1; i < edge.length; i++) {
+      const s = worldToScreen(edge[i].x, edge[i].y);
+      ctx.lineTo(s.x, s.y);
+    }
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5 * camera.zoom;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  }
+}
+
+// ── Start/Finish line ────────────────────────
+function drawStartFinishLine() {
+  const sf = TRACK[SF_IDX];
+  const n = EDGES.normals[SF_IDX];
+  const next = TRACK[(SF_IDX + 1) % TRACK.length];
+  const dirX = next.x - sf.x;
+  const dirY = next.y - sf.y;
+  const dirLen = Math.sqrt(dirX * dirX + dirY * dirY);
+  const dx = dirX / dirLen;
+  const dy = dirY / dirLen;
+
+  const lineWidth = 3;
+  const halfW = sf.w;
+
+  for (let stripe = 0; stripe < 12; stripe++) {
+    const t = stripe / 12 * lineWidth - lineWidth / 2;
+    const x1 = sf.x + dx * t + n.x * halfW;
+    const y1 = sf.y + dy * t + n.y * halfW;
+    const x2 = sf.x + dx * t - n.x * halfW;
+    const y2 = sf.y + dy * t - n.y * halfW;
+
+    const s1 = worldToScreen(x1, y1);
+    const s2 = worldToScreen(x2, y2);
+
+    ctx.strokeStyle = stripe % 2 === 0 ? '#ffffff' : '#000000';
+    ctx.lineWidth = (lineWidth / 6) * camera.zoom;
+    ctx.beginPath();
+    ctx.moveTo(s1.x, s1.y);
+    ctx.lineTo(s2.x, s2.y);
+    ctx.stroke();
+  }
+}
+
+// ── Barriers ─────────────────────────────────
+function drawBarriers() {
+  for (let i = 0; i < TRACK.length; i += 3) {
+    const cp = TRACK[i];
+    if (!isVisible(cp.x, cp.y, 130)) continue;
+    const w = cp.w;
+    const n = EDGES.normals[i];
+
+    for (const side of [-1, 1]) {
+      const barrierDist = w + 16;
+      const bx = cp.x + n.x * side * barrierDist;
+      const by = cp.y + n.y * side * barrierDist;
+
+      // Tire barrier near tight corners
+      if (cp.curbL || cp.curbR) {
+        const s = worldToScreen(bx, by);
+        // Tire stack
+        for (let tire = 0; tire < 3; tire++) {
+          const tx = bx + (tire - 1) * n.x * side * 2;
+          const ty = by + (tire - 1) * n.y * side * 2;
+          const ts = worldToScreen(tx, ty);
+          ctx.fillStyle = '#1a1a1a';
+          ctx.beginPath();
+          ctx.arc(ts.x, ts.y, 1.8 * camera.zoom, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#333';
+          ctx.lineWidth = 0.3 * camera.zoom;
+          ctx.stroke();
         }
+      }
+    }
+  }
 
-        // ── Tab switching ──────────────────────────────────────────
-        function switchTab(tabId) {
-            state.tab = tabId;
+  // Armco barrier (continuous line outside track)
+  for (let i = 0; i < TRACK.length; i += 6) {
+    const cp = TRACK[i];
+    if (!isVisible(cp.x, cp.y, 130)) continue;
+    const n = EDGES.normals[i];
 
-            const defBtn = getEl('tab-deflection');
-            const malBtn = getEl('tab-maltese');
-            if (!defBtn || !malBtn) return;
+    for (const side of [-1, 1]) {
+      const barrierDist = cp.w + 16;
+      const bx = cp.x + n.x * side * barrierDist;
+      const by = cp.y + n.y * side * barrierDist;
+      const s = worldToScreen(bx, by);
 
-            const activeClass = 'bg-blue-500 text-white shadow-lg shadow-blue-500/20';
-            const inactiveClass = 'text-slate-400 hover:text-white';
+      // Armco post
+      ctx.fillStyle = '#888888';
+      ctx.fillRect(s.x - 0.5 * camera.zoom, s.y - 0.5 * camera.zoom,
+        1 * camera.zoom, 1 * camera.zoom);
+      // Armco rail
+      ctx.strokeStyle = '#cccccc';
+      ctx.lineWidth = 0.8 * camera.zoom;
+      ctx.beginPath();
+      ctx.moveTo(s.x - 1.5 * camera.zoom, s.y);
+      ctx.lineTo(s.x + 1.5 * camera.zoom, s.y);
+      ctx.stroke();
+    }
+  }
+}
 
-            if (tabId === 'deflection') {
-                defBtn.className = `tab-indicator flex-1 py-2 text-sm font-medium rounded-lg ${activeClass}`;
-                malBtn.className = `tab-indicator flex-1 py-2 text-sm font-medium rounded-lg ${inactiveClass}`;
-                canvasGlow.style.boxShadow = '0 0 40px rgba(59,130,246,0.15), inset 0 0 40px rgba(59,130,246,0.03)';
-            } else {
-                defBtn.className = `tab-indicator flex-1 py-2 text-sm font-medium rounded-lg ${inactiveClass}`;
-                malBtn.className = `tab-indicator flex-1 py-2 text-sm font-medium rounded-lg ${activeClass}`;
-                canvasGlow.style.boxShadow = '0 0 40px rgba(74,222,128,0.15), inset 0 0 40px rgba(74,222,128,0.03)';
-            }
+// ── Marshall posts & corner workers ──────────
+function drawMarshalls() {
+  // Place marshall posts at key corners
+  const marshallSpots = [5, 10, 15, 20, 26, 31, 36, 43]; // corner segment indices
+  for (const idx of marshallSpots) {
+    const cp = TRACK[idx];
+    if (!isVisible(cp.x, cp.y, 100)) continue;
+    const n = EDGES.normals[idx];
+    const side = (idx % 2 === 0) ? 1 : -1; // alternate sides
+    const dist = cp.w + 20;
+    const mx = cp.x + n.x * side * dist;
+    const my = cp.y + n.y * side * dist;
+    const s = worldToScreen(mx, my);
 
-            const defControls = getEl('controls-deflection');
-            const malControls = getEl('controls-maltese');
-            if (defControls) defControls.classList.toggle('hidden', tabId !== 'deflection');
-            if (malControls) malControls.classList.toggle('hidden', tabId !== 'maltese');
-        }
+    // Post
+    ctx.fillStyle = '#888888';
+    ctx.fillRect(s.x - 1.5 * camera.zoom, s.y - 4 * camera.zoom,
+      3 * camera.zoom, 8 * camera.zoom);
 
-        // ── State sync from DOM ────────────────────────────────────
-        function updateState() {
-            const d = state.deflection;
-            const m = state.maltese;
+    // Platform
+    ctx.fillStyle = '#666666';
+    ctx.fillRect(s.x - 3 * camera.zoom, s.y - 5 * camera.zoom,
+      6 * camera.zoom, 2 * camera.zoom);
 
-            const defPower = getEl('def_power');
-            const defField = getEl('def_field');
-            const defPolarity = getEl('def_polarity');
-            const defRays = getEl('def_rays');
-            const defRaysVal = getEl('def_rays_val');
+    // Flag (yellow/blue alternating)
+    const flagColors = ['#ffff00', '#0044ff', '#ffff00', '#0044ff',
+                        '#00ff00', '#ffff00', '#ff0000', '#ffff00'];
+    ctx.fillStyle = flagColors[idx % flagColors.length];
+    ctx.beginPath();
+    ctx.moveTo(s.x, s.y - 8 * camera.zoom);
+    ctx.lineTo(s.x + 5 * camera.zoom, s.y - 6 * camera.zoom);
+    ctx.lineTo(s.x, s.y - 4 * camera.zoom);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
 
-            if (defPower) d.power = defPower.checked;
-            if (defField) d.field = defField.checked;
-            if (defPolarity) d.polarity = parseInt(defPolarity.value);
-            if (defRays) { d.rayCount = parseInt(defRays.value); if (defRaysVal) defRaysVal.textContent = d.rayCount; }
+// ── Billboards / advertising ─────────────────
+function drawBillboards() {
+  const boardSpots = [3, 8, 18, 28, 38, 46];
+  for (const idx of boardSpots) {
+    const cp = TRACK[idx];
+    if (!isVisible(cp.x, cp.y, 140)) continue;
+    const n = EDGES.normals[idx];
+    const side = -1; // inside of track
+    const dist = cp.w + 18;
+    const bx = cp.x + n.x * side * dist;
+    const by = cp.y + n.y * side * dist;
+    const nextIdx = (idx + 1) % TRACK.length;
+    const dx = TRACK[nextIdx].x - cp.x;
+    const dy = TRACK[nextIdx].y - cp.y;
+    const dlen = Math.sqrt(dx * dx + dy * dy) || 1;
+    const tdx = dx / dlen;
+    const tdy = dy / dlen;
 
-            const malFilament = getEl('mal_filament');
-            const malVoltage = getEl('mal_voltage');
-            const malMagnet = getEl('mal_magnet');
-            const malPole = getEl('mal_pole');
-            const malAngle = getEl('mal_angle');
+    const bl = 12; // board length
+    const bh = 5;  // board height
+    const cx1 = bx - tdx * bl / 2;
+    const cy1 = by - tdy * bl / 2;
+    const cx2 = bx + tdx * bl / 2;
+    const cy2 = by + tdy * bl / 2;
 
-            if (malFilament) m.filament = malFilament.checked;
-            if (malVoltage) m.voltage = malVoltage.checked;
-            if (malMagnet) m.magnet = malMagnet.checked;
-            if (malPole) m.pole = parseInt(malPole.value);
-            if (malAngle) m.angle = parseInt(malAngle.value) * Math.PI / 180;
-        }
+    const s1 = worldToScreen(cx1, cy1);
+    const s2 = worldToScreen(cx2, cy2);
+    const s3 = worldToScreen(cx2 + n.x * side * 1, cy2 + n.y * side * 1);
+    const s4 = worldToScreen(cx1 + n.x * side * 1, cy1 + n.y * side * 1);
 
-        // ── Beam position calculator ──────────────────────────────
-        function beamY(x, startY, coeff, plateStartX, plateEndX) {
-            if (x <= plateStartX) return startY;
-            const offset = x - plateStartX;
-            if (x <= plateEndX) return startY - coeff * offset * offset;
-            const plateWidth = plateEndX - plateStartX;
-            const yEnd = startY - coeff * plateWidth * plateWidth;
-            const dyDx = -2 * coeff * plateWidth;
-            return yEnd + dyDx * (x - plateEndX);
-        }
+    // Board background
+    const boardColors = ['#cc0000', '#0044cc', '#ff8800', '#006644', '#8800cc', '#cc0044'];
+    ctx.fillStyle = boardColors[idx % boardColors.length];
+    ctx.beginPath();
+    ctx.moveTo(s1.x, s1.y);
+    ctx.lineTo(s2.x, s2.y);
+    ctx.lineTo(s3.x, s3.y);
+    ctx.lineTo(s4.x, s4.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 0.5 * camera.zoom;
+    ctx.stroke();
 
-        // ── Draw Deflection Tube ───────────────────────────────────
-        let dTime = 0;
+    // Board text
+    const texts = ['ROLEX', 'PIRELLI', 'HEINEKEN', 'AWS', 'EMIRATES', 'PETRONAS'];
+    const midS = worldToScreen(bx, by);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `${2.5 * camera.zoom}px "Helvetica Neue", Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(texts[idx % texts.length], midS.x, midS.y + 0.8 * camera.zoom);
+  }
+}
 
-        function drawDeflection() {
-            const d = state.deflection;
-            const canv = canvas, c = ctx;
+// ── Clouds ────────────────────────────────────
+function drawClouds() {
+  const cloudData = [
+    { wx: -200, wy: -300 }, { wx: 200, wy: -250 }, { wx: 500, wy: -400 },
+    { wx: 700, wy: -200 }, { wx: 100, wy: -500 }, { wx: -400, wy: -350 },
+    { wx: 400, wy: -100 }, { wx: 800, wy: -300 },
+  ];
+  for (const c of cloudData) {
+    const s = worldToScreen(c.wx, c.wy);
+    if (s.x < -100 || s.x > canvas.width + 100 || s.y < -100 || s.y > canvas.height + 100) continue;
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 25 * camera.zoom, 0, Math.PI * 2);
+    ctx.arc(s.x + 15 * camera.zoom, s.y - 6 * camera.zoom, 18 * camera.zoom, 0, Math.PI * 2);
+    ctx.arc(s.x + 28 * camera.zoom, s.y + 2 * camera.zoom, 16 * camera.zoom, 0, Math.PI * 2);
+    ctx.arc(s.x - 12 * camera.zoom, s.y - 3 * camera.zoom, 14 * camera.zoom, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
 
-            c.clearRect(0, 0, CANVAS_W, CANVAS_H);
-            c.fillStyle = '#080c18';
-            c.fillRect(0, 0, CANVAS_W, CANVAS_H);
+// ── Trees ────────────────────────────────────
+function drawTrees() {
+  // Pre-seeded tree positions (generated from track positions)
+  for (let i = 0; i < TRACK.length; i += 4) {
+    const cp = TRACK[i];
+    const n = EDGES.normals[i];
 
-            const cx = CANVAS_W / 2;
-            const cy = CANVAS_H / 2;
-            const plateStartX = cx - DEFLECTION.PLATE_START_X_OFFSET;
-            const plateEndX = cx + DEFLECTION.PLATE_START_X_OFFSET;
-            const plateYOff = DEFLECTION.PLATE_Y_OFFSET;
+    for (const side of [-1, 1]) {
+      const baseDist = cp.w + 22;
+      const seed = i * 7 + side * 13;
 
-            // Grid
-            c.strokeStyle = 'rgba(163, 230, 53, 0.12)';
-            c.lineWidth = 1;
-            c.beginPath();
-            for (let x = plateStartX; x <= plateEndX; x += 25) {
-                c.moveTo(x, cy - plateYOff + 10);
-                c.lineTo(x, cy + plateYOff - 10);
-            }
-            for (let y = cy - plateYOff + 10; y <= cy + plateYOff - 10; y += 25) {
-                c.moveTo(plateStartX, y);
-                c.lineTo(plateEndX, y);
-            }
-            c.stroke();
+      // 1-3 trees at varying distances
+      const numTrees = 1 + (seed % 3);
+      for (let t = 0; t < numTrees; t++) {
+        const dist = baseDist + (t * 8) + (seed % 5);
+        const offset = (t - 1) * 5 + (seed % 7 - 3);
+        const tx = cp.x + n.x * side * dist;
+        const ty = cp.y + n.y * side * dist;
 
-            // Plates
-            const plateGrad = c.createLinearGradient(plateStartX, cy - plateYOff, plateEndX, cy - plateYOff);
-            plateGrad.addColorStop(0, '#f472b6');
-            plateGrad.addColorStop(0.5, '#ec4899');
-            plateGrad.addColorStop(1, '#f472b6');
-            c.fillStyle = plateGrad;
-            c.fillRect(plateStartX, cy - plateYOff, DEFLECTION.PLATE_WIDTH, 10);
-            c.fillRect(plateStartX, cy + plateYOff - 10, DEFLECTION.PLATE_WIDTH, 10);
+        // Add some longitudinal offset
+        const nextIdx = (i + 1) % TRACK.length;
+        const dx = TRACK[nextIdx].x - cp.x;
+        const dy = TRACK[nextIdx].y - cp.y;
+        const dlen = Math.sqrt(dx * dx + dy * dy) || 1;
+        const tx2 = tx + (dx / dlen) * offset;
+        const ty2 = ty + (dy / dlen) * offset;
 
-            // Charge symbols
-            if (d.field) {
-                c.fillStyle = 'rgba(255,255,255,0.7)';
-                c.font = 'bold 22px monospace';
-                c.textAlign = 'center';
-                c.textBaseline = 'middle';
-                const topSign = d.polarity === 1 ? '+' : '−';
-                const botSign = d.polarity === 1 ? '−' : '+';
-                c.fillText(topSign, cx, cy - plateYOff - 18);
-                c.fillText(botSign, cx, cy + plateYOff + 18);
-            }
+        if (!isVisible(tx2, ty2, 60)) continue;
+        const s = worldToScreen(tx2, ty2);
+        const size = (2.5 + (seed % 5)) * camera.zoom;
 
-            // Cathode rays
-            if (d.power) {
-                const numRays = d.rayCount;
-                const coeff = d.field ? DEFLECTION.PARABOLIC_COEFF * d.polarity : 0;
+        // Tree trunk
+        ctx.fillStyle = '#5c3a1e';
+        ctx.fillRect(s.x - size * 0.15, s.y, size * 0.3, size * 0.6);
 
-                for (let r = 0; r < numRays; r++) {
-                    const startY = cy + (r - (numRays - 1) / 2) * DEFLECTION.RAY_SPACING;
+        // Tree canopy
+        ctx.fillStyle = `rgb(${20 + (seed % 20)},${90 + (seed % 30)},${15 + (seed % 15)})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y - size * 0.2, size * 0.7, 0, Math.PI * 2);
+        ctx.fill();
 
-                    // Beam path
-                    c.beginPath();
-                    c.moveTo(0, startY);
-                    c.lineTo(plateStartX, startY);
+        // Highlight
+        ctx.fillStyle = `rgb(${50 + (seed % 20)},${130 + (seed % 20)},${40 + (seed % 15)})`;
+        ctx.beginPath();
+        ctx.arc(s.x - size * 0.15, s.y - size * 0.4, size * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+}
 
-                    for (let x = plateStartX; x <= plateEndX; x += DEFLECTION.DRAW_STEP) {
-                        c.lineTo(x, beamY(x, startY, coeff, plateStartX, plateEndX));
-                    }
-                    c.lineTo(CANVAS_W, beamY(CANVAS_W, startY, coeff, plateStartX, plateEndX));
+// ── Grandstands ──────────────────────────────
+function drawGrandstands() {
+  // Grandstand near start/finish
+  const stands = [
+    { segIdx: 0, side: 1, dist: 30, length: 120 },
+    { segIdx: 2, side: 1, dist: 30, length: 100 },
+    { segIdx: 4, side: 1, dist: 28, length: 80 },
+    { segIdx: 26, side: 1, dist: 24, length: 60 }, // Hairpin stand
+    { segIdx: 46, side: -1, dist: 30, length: 90 },
+  ];
 
-                    c.strokeStyle = '#39ff14';
-                    c.lineWidth = 2.5;
-                    c.shadowBlur = 18;
-                    c.shadowColor = '#39ff14';
-                    c.stroke();
+  for (const stand of stands) {
+    const cp = TRACK[stand.segIdx];
+    if (!isVisible(cp.x, cp.y, 200)) continue;
+    const n = EDGES.normals[stand.segIdx];
+    const sgn = stand.side;
 
-                    // Particles
-                    c.fillStyle = '#ffffff';
-                    c.shadowBlur = 8;
-                    c.shadowColor = '#39ff14';
-                    for (let i = 0; i < DEFLECTION.PARTICLES_PER_RAY; i++) {
-                        const px = (dTime * DEFLECTION.BEAM_SPEED + i * DEFLECTION.PARTICLE_SPACING + r * DEFLECTION.RAY_OFFSET) % CANVAS_W;
-                        const py = beamY(px, startY, coeff, plateStartX, plateEndX);
-                        c.beginPath();
-                        c.arc(px, py, 3, 0, Math.PI * 2);
-                        c.fill();
-                    }
-                }
-                dTime++;
-                c.shadowBlur = 0;
-            }
+    // Stand base position
+    const bx = cp.x + n.x * sgn * stand.dist;
+    const by = cp.y + n.y * sgn * stand.dist;
 
-            // Tube glass frame
-            c.strokeStyle = 'rgba(203, 213, 225, 0.2)';
-            c.lineWidth = 3;
-            c.beginPath();
-            c.moveTo(0, cy - 20); c.lineTo(100, cy - 150);
-            c.moveTo(0, cy + 20); c.lineTo(100, cy + 150);
-            c.moveTo(CANVAS_W, cy - 200); c.lineTo(CANVAS_W - 50, cy - 200);
-            c.moveTo(CANVAS_W, cy + 200); c.lineTo(CANVAS_W - 50, cy + 200);
-            c.stroke();
-        }
+    // Direction along track
+    const nextIdx = (stand.segIdx + 1) % TRACK.length;
+    const dx = TRACK[nextIdx].x - cp.x;
+    const dy = TRACK[nextIdx].y - cp.y;
+    const dlen = Math.sqrt(dx * dx + dy * dy) || 1;
+    const tdx = dx / dlen;
+    const tdy = dy / dlen;
 
-        // ── Maltese Cross path ─────────────────────────────────────
-        function drawMaltesePath(ctx, cx, cy, size) {
-            const w = size * MALTESE.CROSS_NECK_RATIO;
-            const W = size * MALTESE.CROSS_BASE_RATIO;
-            const L = size;
+    const halfLen = stand.length / 2;
+    const depth = 10;
 
-            ctx.beginPath();
-            ctx.moveTo(cx - w, cy - w);
-            ctx.lineTo(cx - W, cy - L); ctx.lineTo(cx + W, cy - L); ctx.lineTo(cx + w, cy - w);
-            ctx.lineTo(cx + L, cy - W); ctx.lineTo(cx + L, cy + W); ctx.lineTo(cx + w, cy + w);
-            ctx.lineTo(cx + W, cy + L); ctx.lineTo(cx - W, cy + L); ctx.lineTo(cx - w, cy + w);
-            ctx.lineTo(cx - L, cy + W); ctx.lineTo(cx - L, cy - W);
-            ctx.closePath();
-        }
+    // Stand corners in world space
+    const cx1 = bx - tdx * halfLen + n.x * sgn * depth;
+    const cy1 = by - tdy * halfLen + n.y * sgn * depth;
+    const cx2 = bx + tdx * halfLen + n.x * sgn * depth;
+    const cy2 = by + tdy * halfLen + n.y * sgn * depth;
+    const cx3 = bx + tdx * halfLen;
+    const cy3 = by + tdy * halfLen;
+    const cx4 = bx - tdx * halfLen;
+    const cy4 = by - tdy * halfLen;
 
-        // ── Draw Maltese Cross Tube ────────────────────────────────
-        function drawMaltese() {
-            const m = state.maltese;
-            const c = ctx;
+    const s1 = worldToScreen(cx1, cy1);
+    const s2 = worldToScreen(cx2, cy2);
+    const s3 = worldToScreen(cx3, cy3);
+    const s4 = worldToScreen(cx4, cy4);
 
-            c.clearRect(0, 0, CANVAS_W, CANVAS_H);
-            c.fillStyle = '#080c18';
-            c.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    // Stand structure
+    ctx.fillStyle = '#555555';
+    ctx.beginPath();
+    ctx.moveTo(s1.x, s1.y);
+    ctx.lineTo(s2.x, s2.y);
+    ctx.lineTo(s3.x, s3.y);
+    ctx.lineTo(s4.x, s4.y);
+    ctx.closePath();
+    ctx.fill();
 
-            const cx = CANVAS_W / 2;
-            const cy = CANVAS_H / 2;
-            const sr = MALTESE.SCREEN_RADIUS;
+    // Roof
+    ctx.fillStyle = '#777777';
+    ctx.beginPath();
+    ctx.moveTo(s1.x, s1.y - 3 * camera.zoom);
+    ctx.lineTo(s2.x, s2.y - 3 * camera.zoom);
+    ctx.lineTo(s2.x, s2.y);
+    ctx.lineTo(s1.x, s1.y);
+    ctx.closePath();
+    ctx.fill();
 
-            // Magnet animation
-            if (m.magnet) {
-                m.magnetLerp = Math.min(1, m.magnetLerp + MALTESE.MAGNET_SPEED);
-            } else {
-                m.magnetLerp = Math.max(0, m.magnetLerp - MALTESE.MAGNET_SPEED);
-            }
+    // Seat rows (stripes)
+    for (let row = 0; row < 4; row++) {
+      const t = (row + 0.5) / 4;
+      const rx1 = lerp(cx1, cx4, t);
+      const ry1 = lerp(cy1, cy4, t);
+      const rx2 = lerp(cx2, cx3, t);
+      const ry2 = lerp(cy2, cy3, t);
+      const rs1 = worldToScreen(rx1, ry1);
+      const rs2 = worldToScreen(rx2, ry2);
+      ctx.strokeStyle = `rgb(${100 + row * 20},${100 + row * 20},${100 + row * 20})`;
+      ctx.lineWidth = 1.5 * camera.zoom;
+      ctx.beginPath();
+      ctx.moveTo(rs1.x, rs1.y);
+      ctx.lineTo(rs2.x, rs2.y);
+      ctx.stroke();
+    }
 
-            // Tube outline
-            c.beginPath();
-            c.arc(cx, cy, sr, 0, Math.PI * 2);
-            c.fillStyle = '#0f172a';
-            c.fill();
-            c.lineWidth = 6;
-            c.strokeStyle = 'rgba(148, 163, 184, 0.3)';
-            c.stroke();
+    // Spectators (colored dots)
+    for (let spec = 0; spec < 30; spec++) {
+      const st = (spec + 0.5) / 30;
+      const sr = 0.2 + (spec % 4) * 0.2;
+      const sx = lerp(lerp(cx1, cx4, st), lerp(cx2, cx3, st), sr);
+      const sy = lerp(lerp(cy1, cy4, st), lerp(cy2, cy3, st), sr);
+      const ss = worldToScreen(sx, sy - 1);
+      const colors = ['#ff4444', '#4444ff', '#44ff44', '#ffff44', '#ff44ff', '#44ffff', '#ff8800', '#ffffff'];
+      ctx.fillStyle = colors[spec % colors.length];
+      ctx.fillRect(ss.x, ss.y, 0.8 * camera.zoom, 0.8 * camera.zoom);
+    }
+  }
+}
 
-            // Clear offscreen canvases
-            yCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-            gCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+// ── Start gantry ─────────────────────────────
+function drawGantry() {
+  const sf = TRACK[SF_IDX];
+  if (!isVisible(sf.x, sf.y, 100)) return;
+  const n = EDGES.normals[SF_IDX];
+  const sfn = worldToScreen(sf.x, sf.y);
 
-            // Layer 1: Yellow (filament light)
-            if (m.filament) {
-                yCtx.beginPath();
-                yCtx.arc(cx, cy, sr - 5, 0, Math.PI * 2);
-                const yGrad = yCtx.createRadialGradient(cx, cy, 0, cx, cy, sr);
-                yGrad.addColorStop(0, 'rgba(253, 224, 71, 0.65)');
-                yGrad.addColorStop(1, 'rgba(253, 224, 71, 0.05)');
-                yCtx.fillStyle = yGrad;
-                yCtx.fill();
+  // Gantry legs
+  for (const side of [-1, 1]) {
+    const lx = sf.x + n.x * side * sf.w;
+    const ly = sf.y + n.y * side * sf.w;
+    const ls = worldToScreen(lx, ly);
+    ctx.fillStyle = '#888';
+    ctx.fillRect(ls.x - 1 * camera.zoom, ls.y - 8 * camera.zoom,
+      2 * camera.zoom, 8 * camera.zoom);
+  }
 
-                yCtx.globalCompositeOperation = 'destination-out';
-                drawMaltesePath(yCtx, cx, cy, MALTESE.CROSS_SIZE);
-                yCtx.fillStyle = 'black';
-                yCtx.fill();
-                yCtx.globalCompositeOperation = 'source-over';
-            }
+  // Gantry top bar
+  const leftEdge = worldToScreen(sf.x + n.x * sf.w, sf.y + n.y * sf.w);
+  const rightEdge = worldToScreen(sf.x - n.x * sf.w, sf.y - n.y * sf.w);
+  ctx.fillStyle = '#999';
+  ctx.fillRect(
+    Math.min(leftEdge.x, rightEdge.x),
+    sfn.y - 8 * camera.zoom,
+    Math.abs(leftEdge.x - rightEdge.x),
+    2 * camera.zoom
+  );
 
-            // Layer 2: Green (cathode rays)
-            if (m.filament && m.voltage) {
-                const defAngle = m.angle + (m.pole === 1 ? -MALTESE.DEFLECTION_OFFSET : MALTESE.DEFLECTION_OFFSET);
-                const defMag = m.magnetLerp * MALTESE.DEFLECTION_MAG;
-                const ox = Math.cos(defAngle) * defMag;
-                const oy = Math.sin(defAngle) * defMag;
+  // Timing display
+  ctx.fillStyle = '#111';
+  const dispW = 12 * camera.zoom;
+  const dispH = 5 * camera.zoom;
+  ctx.fillRect(sfn.x - dispW / 2, sfn.y - 14 * camera.zoom, dispW, dispH);
+  ctx.fillStyle = '#ff3333';
+  ctx.font = `${3.5 * camera.zoom}px monospace`;
+  ctx.textAlign = 'center';
+  ctx.fillText('F1 LIVE', sfn.x, sfn.y - 10 * camera.zoom);
+}
 
-                gCtx.beginPath();
-                gCtx.arc(cx + ox, cy + oy, sr - 5, 0, Math.PI * 2);
-                const gGrad = gCtx.createRadialGradient(cx + ox, cy + oy, 0, cx + ox, cy + oy, sr);
-                gGrad.addColorStop(0, 'rgba(74, 222, 128, 0.75)');
-                gGrad.addColorStop(1, 'rgba(74, 222, 128, 0.05)');
-                gCtx.fillStyle = gGrad;
-                gCtx.fill();
+// ── Pit lane ──────────────────────────────────
+function drawPitLane() {
+  // Pit lane runs parallel to the main straight (early segments)
+  const pitSegments = [0, 1, 2, 3, 4];
+  for (const idx of pitSegments) {
+    const cp = TRACK[idx];
+    if (!isVisible(cp.x, cp.y, 100)) continue;
+    const n = EDGES.normals[idx];
+    // Pit lane on the "right" side of track (side = 1)
+    const pitDist = cp.w + 8;
+    const pitWidth = 6;
 
-                gCtx.globalCompositeOperation = 'destination-out';
-                drawMaltesePath(gCtx, cx + ox, cy + oy, MALTESE.CROSS_SIZE);
-                gCtx.fillStyle = 'black';
-                gCtx.fill();
-                gCtx.globalCompositeOperation = 'source-over';
-            }
+    const nextIdx = (idx + 1) % TRACK.length;
+    const dx = TRACK[nextIdx].x - cp.x;
+    const dy = TRACK[nextIdx].y - cp.y;
+    const dlen = Math.sqrt(dx * dx + dy * dy) || 1;
 
-            // Composite both layers
-            c.save();
-            c.globalCompositeOperation = 'lighter';
-            c.drawImage(offscreen.yellow, 0, 0);
-            c.drawImage(offscreen.green, 0, 0);
-            c.restore();
+    const cx1 = cp.x + n.x * pitDist;
+    const cy1 = cp.y + n.y * pitDist;
+    const cx2 = TRACK[nextIdx].x + n.x * pitDist;
+    const cy2 = TRACK[nextIdx].y + n.y * pitDist;
+    const cx3 = TRACK[nextIdx].x + n.x * (pitDist + pitWidth);
+    const cy3 = TRACK[nextIdx].y + n.y * (pitDist + pitWidth);
+    const cx4 = cp.x + n.x * (pitDist + pitWidth);
+    const cy4 = cp.y + n.y * (pitDist + pitWidth);
 
-            // Bar magnet
-            if (m.magnetLerp > 0) {
-                c.save();
-                const dist = sr + MALTESE.MAGNET_MIN_DIST + (1 - m.magnetLerp) * MALTESE.MAGNET_SLIDE;
-                c.translate(cx, cy);
-                c.rotate(m.angle);
-                c.translate(dist, 0);
+    const s1 = worldToScreen(cx1, cy1);
+    const s2 = worldToScreen(cx2, cy2);
+    const s3 = worldToScreen(cx3, cy3);
+    const s4 = worldToScreen(cx4, cy4);
 
-                // Magnet body
-                const magGrad = c.createLinearGradient(0, -MALTESE.MAGNET_HEIGHT / 2, 0, MALTESE.MAGNET_HEIGHT / 2);
-                if (m.pole === 1) {
-                    magGrad.addColorStop(0, '#ef4444');
-                    magGrad.addColorStop(1, '#dc2626');
-                } else {
-                    magGrad.addColorStop(0, '#3b82f6');
-                    magGrad.addColorStop(1, '#2563eb');
-                }
-                c.fillStyle = magGrad;
-                c.fillRect(0, -MALTESE.MAGNET_HEIGHT / 2, MALTESE.MAGNET_WIDTH, MALTESE.MAGNET_HEIGHT);
+    ctx.fillStyle = '#4a4a4a';
+    ctx.beginPath();
+    ctx.moveTo(s1.x, s1.y);
+    ctx.lineTo(s2.x, s2.y);
+    ctx.lineTo(s3.x, s3.y);
+    ctx.lineTo(s4.x, s4.y);
+    ctx.closePath();
+    ctx.fill();
 
-                // Pole label
-                c.save();
-                c.translate(30, 0);
-                c.rotate(-m.angle);
-                c.fillStyle = 'rgba(255,255,255,0.9)';
-                c.font = 'bold 32px system-ui, sans-serif';
-                c.textAlign = 'center';
-                c.textBaseline = 'middle';
-                c.fillText(m.pole === 1 ? 'U' : 'S', 0, 0);
-                c.restore();
+    // Pit boxes (every other segment)
+    if (idx % 2 === 0) {
+      const midX = (cx1 + cx4) / 2;
+      const midY = (cy1 + cy4) / 2;
+      const ms = worldToScreen(midX, midY);
+      ctx.fillStyle = '#ffcc00';
+      ctx.fillRect(ms.x - 2 * camera.zoom, ms.y - 1 * camera.zoom,
+        4 * camera.zoom, 2 * camera.zoom);
+    }
+  }
+}
 
-                // Field lines
-                c.strokeStyle = 'rgba(255,255,255,0.25)';
-                c.setLineDash([4, 8]);
-                c.lineWidth = 1.5;
-                c.beginPath();
-                c.moveTo(0, 0); c.lineTo(-80, 0);
-                c.moveTo(0, -15); c.lineTo(-65, -15);
-                c.moveTo(0, 15); c.lineTo(-65, 15);
-                c.stroke();
-                c.setLineDash([]);
+// ── Car ──────────────────────────────────────
+function drawCar() {
+  const cx = car.x, cy = car.y;
+  if (!isVisible(cx, cy, 80)) return;
 
-                c.restore();
-            }
-        }
+  const s = worldToScreen(cx, cy);
+  const ang = car.angle;
+  const zoom = camera.zoom;
 
-        // ── Animation loop ─────────────────────────────────────────
-        function draw() {
-            if (state.tab === 'deflection') {
-                drawDeflection();
-            } else {
-                drawMaltese();
-            }
-            animationId = requestAnimationFrame(draw);
-        }
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  ctx.rotate(ang);
+  ctx.scale(zoom, zoom);
 
-        // ── Init ──────────────────────────────────────────────────
-        updateState();
-        draw();
-    </script>
+  const cl = CAR_LENGTH;
+  const cw = CAR_WIDTH;
+
+  // ── Shadow ──────────────────────────────────
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(0, 2, cl / 2, cw / 2 + 1, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // ── Rear wing ───────────────────────────────
+  ctx.fillStyle = '#1a1a1a';
+  ctx.fillRect(-cl / 2 - 1, -cw / 2 - 1.2, 4, cw + 2.4);
+  // Rear wing endplates
+  ctx.fillStyle = '#cc0000';
+  ctx.fillRect(-cl / 2 - 0.5, -cw / 2 - 2, 1.5, 1.5);
+  ctx.fillRect(-cl / 2 - 0.5, cw / 2 + 0.5, 1.5, 1.5);
+
+  // ── Diffuser ────────────────────────────────
+  ctx.fillStyle = '#222';
+  ctx.beginPath();
+  ctx.moveTo(-cl / 2 + 5, -cw / 2 + 0.5);
+  ctx.lineTo(-cl / 2 + 1, -cw / 2 + 1.5);
+  ctx.lineTo(-cl / 2 + 1, cw / 2 - 1.5);
+  ctx.lineTo(-cl / 2 + 5, cw / 2 - 0.5);
+  ctx.closePath();
+  ctx.fill();
+
+  // ── Main body (sidepod) ────────────────────
+  // Team color: red (Ferrari-style)
+  const teamColor = '#dc0000';
+  const teamColorDark = '#a00000';
+
+  // Body shape
+  ctx.fillStyle = teamColor;
+  ctx.beginPath();
+  ctx.moveTo(cl / 2, 0);                         // Nose tip
+  ctx.bezierCurveTo(
+    cl / 3, -cw / 2.2,                            // CP1
+    -cl / 3, -cw / 2.2,                           // CP2
+    -cl / 2 + 2, -cw / 2 + 1                      // Rear left
+  );
+  ctx.lineTo(-cl / 2 + 2, cw / 2 - 1);
+  ctx.bezierCurveTo(
+    -cl / 3, cw / 2.2,
+    cl / 3, cw / 2.2,
+    cl / 2, 0
+  );
+  ctx.closePath();
+  ctx.fill();
+
+  // Body highlight
+  ctx.fillStyle = teamColorDark;
+  ctx.beginPath();
+  ctx.moveTo(cl / 2 - 2, 0);
+  ctx.bezierCurveTo(
+    cl / 3, -cw / 4,
+    -cl / 3, -cw / 4,
+    -cl / 2 + 3, -cw / 3
+  );
+  ctx.lineTo(-cl / 2 + 3, cw / 3);
+  ctx.bezierCurveTo(
+    -cl / 3, cw / 4,
+    cl / 3, cw / 4,
+    cl / 2 - 2, 0
+  );
+  ctx.closePath();
+  ctx.fill();
+
+  // ── Engine cover ────────────────────────────
+  ctx.fillStyle = '#111111';
+  ctx.beginPath();
+  ctx.moveTo(-cl / 2 + 5, -cw / 6);
+  ctx.lineTo(-cl / 2 + 5, cw / 6);
+  ctx.lineTo(-cl / 4, cw / 6);
+  ctx.lineTo(-cl / 4, -cw / 6);
+  ctx.closePath();
+  ctx.fill();
+
+  // ── Cockpit opening ─────────────────────────
+  ctx.fillStyle = '#0a0a0a';
+  ctx.beginPath();
+  ctx.ellipse(cl / 6, 0, 3.5, 2.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // ── Halo ────────────────────────────────────
+  ctx.strokeStyle = '#888';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(cl / 6 + 2, -2);
+  ctx.quadraticCurveTo(cl / 6 - 1, -4, cl / 4 - 2, -2);
+  ctx.stroke();
+
+  // ── Driver helmet ───────────────────────────
+  ctx.fillStyle = '#ffcc00';
+  ctx.beginPath();
+  ctx.arc(cl / 6, 0, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+  // Visor
+  ctx.fillStyle = '#333';
+  ctx.beginPath();
+  ctx.arc(cl / 6 + 0.5, -0.3, 1.3, 0, Math.PI);
+  ctx.fill();
+
+  // ── Front wing ──────────────────────────────
+  ctx.fillStyle = '#1a1a1a';
+  ctx.fillRect(cl / 2 - 3, -cw / 2 - 1, 5, cw + 2);
+  // Endplates
+  ctx.fillStyle = '#cc0000';
+  ctx.fillRect(cl / 2 - 1, -cw / 2 - 1.8, 1.5, 2);
+  ctx.fillRect(cl / 2 - 1, cw / 2 - 0.2, 1.5, 2);
+
+  // ── Front nose ──────────────────────────────
+  ctx.fillStyle = '#111';
+  ctx.beginPath();
+  ctx.moveTo(cl / 2, -1);
+  ctx.lineTo(cl / 2 - 6, -1.5);
+  ctx.lineTo(cl / 2 - 6, 1.5);
+  ctx.lineTo(cl / 2, 1);
+  ctx.closePath();
+  ctx.fill();
+
+  // ── T-cam (yellow for lead car feel) ────────
+  ctx.fillStyle = '#ffff00';
+  ctx.fillRect(cl / 6 - 1, -3, 2, 3);
+
+  // ── Number ──────────────────────────────────
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 5px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('44', cl / 6, 1.8);
+
+  // ── Wheels ──────────────────────────────────
+  const wheelPositions = [
+    { x: cl / 2 - 5,  y: -cw / 2 - 0.5 },  // Front left
+    { x: cl / 2 - 5,  y: cw / 2 + 0.5 },   // Front right
+    { x: -cl / 2 + 6, y: -cw / 2 - 0.5 },  // Rear left
+    { x: -cl / 2 + 6, y: cw / 2 + 0.5 },   // Rear right
+  ];
+
+  for (const wp of wheelPositions) {
+    // Tire
+    ctx.fillStyle = '#1a1a1a';
+    ctx.beginPath();
+    roundRectPath(ctx, wp.x - 2.2, wp.y - 1.3, 4.4, 2.6, 0.6);
+    ctx.fill();
+
+    // Tire marking (Pirelli-style)
+    ctx.strokeStyle = '#444';
+    ctx.lineWidth = 0.3;
+    ctx.beginPath();
+    roundRectPath(ctx, wp.x - 1.6, wp.y - 0.9, 3.2, 1.8, 0.4);
+    ctx.stroke();
+
+    // Rim
+    ctx.fillStyle = '#888';
+    ctx.beginPath();
+    ctx.arc(wp.x, wp.y, 1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#aaa';
+    ctx.beginPath();
+    ctx.arc(wp.x, wp.y, 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // ── DRS flap (rear wing open) ───────────────
+  if (car.drsActive) {
+    ctx.fillStyle = '#1a1a1a';
+    ctx.save();
+    ctx.translate(-cl / 2, 0);
+    ctx.rotate(0.3);
+    ctx.fillRect(-1, -cw / 2 - 0.5, 3, cw + 1);
+    ctx.restore();
+    // DRS indicator
+    ctx.fillStyle = '#00ff00';
+    ctx.beginPath();
+    ctx.arc(-cl / 2 - 2, -cw / 2 - 3, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+// ── Particles & Skidmarks ────────────────────
+function drawParticlesAndSkidmarks() {
+  // Skidmarks
+  for (const skid of skidmarks) {
+    if (!isVisible(skid.x, skid.y, 30)) continue;
+    const s = worldToScreen(skid.x, skid.y);
+    const alpha = Math.min(1, skid.life / skid.maxLife) * 0.6;
+    ctx.fillStyle = `rgba(30,30,30,${alpha})`;
+    ctx.fillRect(s.x - 2 * camera.zoom, s.y - 0.5 * camera.zoom,
+      4 * camera.zoom, 1 * camera.zoom);
+  }
+
+  // Particles
+  for (const p of particles) {
+    if (!isVisible(p.x, p.y, 20)) continue;
+    const s = worldToScreen(p.x, p.y);
+    const alpha = p.life / p.maxLife;
+    ctx.fillStyle = p.color.replace(')', `,${alpha})`).replace('rgb', 'rgba');
+    if (p.color.startsWith('#')) {
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+    }
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, p.size * camera.zoom, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ── Mini map ──────────────────────────────────
+function drawMiniMap() {
+  const mapSize = 150;
+  const mapX = canvas.width - mapSize - 20;
+  const mapY = canvas.height - mapSize - 20;
+  const mapScale = mapSize / 1400; // World is ~1200 units wide
+
+  // Background
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.fillRect(mapX - 2, mapY - 2, mapSize + 4, mapSize + 4);
+  ctx.fillStyle = '#1a3a10';
+  ctx.fillRect(mapX, mapY, mapSize, mapSize);
+
+  // Track outline on minimap
+  ctx.beginPath();
+  for (let i = 0; i < TRACK.length; i += 4) {
+    const sx = mapX + (TRACK[i].x + 600) * mapScale;
+    const sy = mapY + (TRACK[i].y + 200) * mapScale;
+    if (i === 0) ctx.moveTo(sx, sy);
+    else ctx.lineTo(sx, sy);
+  }
+  ctx.closePath();
+  ctx.strokeStyle = '#888';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = '#333';
+  ctx.fill();
+
+  // S/F line on minimap
+  const sfx = mapX + (TRACK[SF_IDX].x + 600) * mapScale;
+  const sfy = mapY + (TRACK[SF_IDX].y + 200) * mapScale;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(sfx - 2, sfy - 2, 4, 4);
+
+  // Car position on minimap
+  const carMapX = mapX + (car.x + 600) * mapScale;
+  const carMapY = mapY + (car.y + 200) * mapScale;
+  ctx.fillStyle = '#ff0000';
+  ctx.beginPath();
+  ctx.arc(carMapX, carMapY, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+// ═══════════════════════════════════════════════
+// HUD RENDERING
+// ═══════════════════════════════════════════════
+function drawHUD() {
+  const w = canvas.width, h = canvas.height;
+
+  // ── Semi-transparent top bar ────────────────
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.fillRect(0, 0, w, 55);
+
+  // ── Speed ───────────────────────────────────
+  const speed = Math.round(car.speed);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 42px "Helvetica Neue", Arial, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(speed.toString(), 20, 44);
+
+  ctx.font = '14px "Helvetica Neue", Arial, sans-serif';
+  ctx.fillText('KM/H', 20 + ctx.measureText(speed.toString()).width + 8, 38);
+
+  // ── Gear ────────────────────────────────────
+  ctx.fillStyle = car.gear === 8 ? '#ff4444' : '#ffffff';
+  ctx.font = 'bold 36px "Helvetica Neue", Arial, sans-serif';
+  ctx.fillText(car.gear.toString(), 20, 84);
+
+  // ── RPM bar ────────────────────────────────
+  const rpmBarX = 80;
+  const rpmBarY = 8;
+  const rpmBarW = 200;
+  const rpmBarH = 10;
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  ctx.fillRect(rpmBarX, rpmBarY, rpmBarW, rpmBarH);
+  // RPM fill
+  const rpmGradient = ctx.createLinearGradient(rpmBarX, 0, rpmBarX + rpmBarW, 0);
+  rpmGradient.addColorStop(0, '#00ff00');
+  rpmGradient.addColorStop(0.6, '#ffff00');
+  rpmGradient.addColorStop(0.85, '#ff6600');
+  rpmGradient.addColorStop(1, '#ff0000');
+  ctx.fillStyle = rpmGradient;
+  ctx.fillRect(rpmBarX, rpmBarY, rpmBarW * car.rpm, rpmBarH);
+  // RPM ticks
+  for (let i = 0; i <= 8; i++) {
+    const tx = rpmBarX + (rpmBarW / 8) * i;
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.fillRect(tx, rpmBarY, 1, rpmBarH);
+    if (i % 2 === 0) {
+      ctx.fillText(Math.round(i * 1000 / 8), tx, rpmBarY + 22);
+    }
+  }
+  // Rev lights (top LEDs)
+  const leds = 5;
+  for (let i = 0; i < leds; i++) {
+    const ledX = rpmBarX + rpmBarW - (leds - i) * 14;
+    const threshold = 0.85 + (i / leds) * 0.15;
+    ctx.fillStyle = car.rpm > threshold ? (i === leds - 1 ? '#ff0000' : '#ff6600') : 'rgba(255,255,255,0.2)';
+    ctx.fillRect(ledX, rpmBarY - 6, 10, 4);
+  }
+
+  // ── DRS indicator ──────────────────────────
+  if (car.drsAvailable) {
+    ctx.fillStyle = car.drsActive ? '#00ff00' : '#ffff00';
+    ctx.font = 'bold 16px "Helvetica Neue", Arial, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(car.drsActive ? 'DRS ON' : 'DRS READY', 20, 104);
+  }
+
+  // ── Lap info (top right) ───────────────────
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 20px "Helvetica Neue", Arial, sans-serif';
+  ctx.fillText(`LAP ${Math.min(currentLap + 1, TOTAL_LAPS)}/${TOTAL_LAPS}`, w - 20, 30);
+
+  // Current lap time
+  const currentLapTime = gameState === STATE.RACING ? raceTime - currentLapStart : 0;
+  ctx.font = '18px monospace';
+  ctx.fillText(formatTime(currentLapTime), w - 20, 50);
+
+  // Best lap
+  if (bestLap < Infinity) {
+    ctx.fillStyle = '#9944ff';
+    ctx.font = '14px monospace';
+    ctx.fillText(`BEST: ${formatTime(bestLap)}`, w - 20, 68);
+  }
+
+  // ── Last lap display ────────────────────────
+  if (lapTimes.length > 0) {
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '12px monospace';
+    ctx.textAlign = 'right';
+    for (let i = lapTimes.length - 1; i >= 0; i--) {
+      const y = h - 20 - (lapTimes.length - 1 - i) * 16;
+      ctx.fillStyle = lapTimes[i] === bestLap ? '#9944ff' : '#cccccc';
+      ctx.fillText(`L${i + 1}: ${formatTime(lapTimes[i])}`, w - 20, y);
+    }
+  }
+
+  // ── Tire temperature / wear indicators ──────
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#aaa';
+  ctx.font = '10px monospace';
+  const tireY = h - 30;
+  ctx.fillText('FL', 20, tireY);
+  ctx.fillText('FR', 20, tireY - 12);
+  ctx.fillText('RL', 20 + 60, tireY);
+  ctx.fillText('RR', 20 + 60, tireY - 12);
+
+  for (let i = 0; i < 4; i++) {
+    const tx = i < 2 ? 38 : 38 + 60;
+    const ty = i % 2 === 0 ? tireY : tireY - 12;
+    const temp = 80 + car.slideAmount * 30 + (car.speed / MAX_SPEED) * 30;
+    const wear = car.slideAmount;
+    const grad = ctx.createLinearGradient(tx, 0, tx + 30, 0);
+    grad.addColorStop(0, '#00ff00');
+    grad.addColorStop(0.5, '#ffff00');
+    grad.addColorStop(1, '#ff0000');
+    ctx.fillStyle = grad;
+    ctx.fillRect(tx, ty - 4, 30 * clamp(temp / 120, 0, 1), 4);
+    ctx.strokeStyle = '#555';
+    ctx.strokeRect(tx, ty - 4, 30, 4);
+  }
+}
+
+function formatTime(seconds) {
+  const m = Math.floor(seconds / 60);
+  const s = (seconds % 60).toFixed(3);
+  return `${m}:${s.padStart(6, '0')}`;
+}
+
+// ═══════════════════════════════════════════════
+// MENU SCREEN
+// ═══════════════════════════════════════════════
+function drawMenu() {
+  const w = canvas.width, h = canvas.height;
+
+  // Dark gradient background
+  const grad = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w);
+  grad.addColorStop(0, '#1a1a2e');
+  grad.addColorStop(1, '#0a0a0a');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Title
+  ctx.fillStyle = '#ff0000';
+  ctx.font = `bold ${Math.min(w * 0.08, 64)}px "Helvetica Neue", Arial, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText('F1 RACING', w / 2, h * 0.35);
+
+  // Subtitle
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `${Math.min(w * 0.025, 20)}px "Helvetica Neue", Arial, sans-serif`;
+  ctx.fillText('GRAND PRIX CHALLENGE', w / 2, h * 0.42);
+
+  // Decorative line
+  ctx.strokeStyle = '#ff0000';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(w / 2 - 120, h * 0.44);
+  ctx.lineTo(w / 2 + 120, h * 0.44);
+  ctx.stroke();
+
+  // Controls info
+  const isMobileCtx = w < 768 || ('ontouchstart' in window);
+  const controlsY = h * 0.55;
+  ctx.fillStyle = '#ccc';
+  ctx.font = `${Math.min(w * 0.018, 15)}px monospace`;
+  ctx.fillText('CONTROLS', w / 2, controlsY);
+  if (isMobileCtx) {
+    ctx.fillText('LEFT side  —  Steer Left', w / 2, controlsY + 28);
+    ctx.fillText('RIGHT side  —  Steer Right', w / 2, controlsY + 50);
+    ctx.fillText('CENTER TOP  —  Accelerate', w / 2, controlsY + 72);
+    ctx.fillText('CENTER BOTTOM  —  Brake', w / 2, controlsY + 94);
+    ctx.fillText('DRS button  —  DRS (top-right)', w / 2, controlsY + 116);
+  } else {
+    ctx.fillText('UP / W  —  Accelerate', w / 2, controlsY + 28);
+    ctx.fillText('DOWN / S  —  Brake', w / 2, controlsY + 50);
+    ctx.fillText('LEFT-RIGHT / A D  —  Steer', w / 2, controlsY + 72);
+    ctx.fillText('SPACE  —  DRS', w / 2, controlsY + 94);
+    ctx.fillText('R  —  Restart', w / 2, controlsY + 116);
+  }
+
+  // Start prompt
+  const pulse = Math.sin(Date.now() / 800) * 0.3 + 0.7;
+  ctx.fillStyle = `rgba(255,255,255,${pulse})`;
+  ctx.font = `bold ${Math.min(w * 0.028, 22)}px "Helvetica Neue", Arial, sans-serif`;
+  ctx.fillText(isMobileCtx ? 'TAP TO START' : 'PRESS SPACE TO START', w / 2, h * 0.82);
+}
+
+// ═══════════════════════════════════════════════
+// COUNTDOWN
+// ═══════════════════════════════════════════════
+function drawCountdown() {
+  const w = canvas.width, h = canvas.height;
+
+  // Semi-transparent overlay
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.fillRect(0, 0, w, h);
+
+  // Starting lights
+  const lightsY = h * 0.35;
+  const lightSpacing = 50;
+  const numLights = 5;
+
+  for (let i = 0; i < numLights; i++) {
+    const lx = w / 2 + (i - 2) * lightSpacing;
+    const lit = i < countdownValue;
+    ctx.fillStyle = lit ? '#ff0000' : '#330000';
+    ctx.shadowColor = lit ? '#ff0000' : 'transparent';
+    ctx.shadowBlur = lit ? 25 : 0;
+    ctx.beginPath();
+    ctx.arc(lx, lightsY, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // Countdown number or GO
+  if (countdownValue <= 0) {
+    ctx.fillStyle = '#00ff00';
+    ctx.font = `bold ${Math.min(w * 0.12, 96)}px "Helvetica Neue", Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('GO!', w / 2, h * 0.52);
+  }
+}
+
+// ═══════════════════════════════════════════════
+// FINISHED SCREEN
+// ═══════════════════════════════════════════════
+function drawFinished() {
+  const w = canvas.width, h = canvas.height;
+
+  ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  ctx.fillRect(0, 0, w, h);
+
+  // Results panel
+  const panelW = 400, panelH = 350;
+  const px = w / 2 - panelW / 2, py = h / 2 - panelH / 2;
+  ctx.fillStyle = 'rgba(20,20,30,0.95)';
+  ctx.fillRect(px, py, panelW, panelH);
+  ctx.strokeStyle = '#ff0000';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(px, py, panelW, panelH);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 28px "Helvetica Neue", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('RACE COMPLETE', w / 2, py + 45);
+
+  ctx.fillStyle = '#ff0000';
+  ctx.font = '18px "Helvetica Neue", Arial, sans-serif';
+  ctx.fillText('🏆 P1 — WINNER 🏆', w / 2, py + 75);
+
+  // Lap times
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '14px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('LAP TIMES:', w / 2, py + 105);
+
+  let totalTime = 0;
+  for (let i = 0; i < lapTimes.length; i++) {
+    totalTime += lapTimes[i];
+    const isBest = lapTimes[i] === bestLap;
+    ctx.fillStyle = isBest ? '#9944ff' : '#cccccc';
+    ctx.fillText(
+      `Lap ${i + 1}:  ${formatTime(lapTimes[i])}  ${isBest ? ' ★ BEST' : ''}`,
+      w / 2, py + 125 + i * 22
+    );
+  }
+
+  // Total time
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 16px monospace';
+  ctx.fillText(`TOTAL: ${formatTime(totalTime)}`, w / 2, py + 125 + lapTimes.length * 22 + 15);
+
+  // Restart
+  const pulse2 = Math.sin(Date.now() / 800) * 0.3 + 0.7;
+  ctx.fillStyle = `rgba(255,255,255,${pulse2})`;
+  ctx.font = 'bold 18px "Helvetica Neue", Arial, sans-serif';
+  const isMobileFin = w < 768 || ('ontouchstart' in window);
+  ctx.fillText(isMobileFin ? 'TAP ANYWHERE TO RESTART' : 'PRESS R TO RESTART', w / 2, py + panelH - 20);
+}
+
+// ═══════════════════════════════════════════════
+// TOUCH CONTROLS OVERLAY
+// ═══════════════════════════════════════════════
+function drawTouchControls() {
+  if (gameState !== STATE.RACING && gameState !== STATE.COUNTDOWN) return;
+  const w = canvas.width, h = canvas.height;
+
+  const isMobile = w < 768 || ('ontouchstart' in window);
+  if (!isMobile) return;
+
+  const ctrlH = h * 0.40;
+  const ctrlY = h * 0.60;
+
+  ctx.save();
+
+  // Zone background highlights
+  ctx.globalAlpha = 0.08;
+  ctx.fillStyle = touchLeft ? '#ffffff' : '#444444';
+  ctx.fillRect(0, ctrlY, w * 0.35, ctrlH);
+  ctx.fillStyle = touchRight ? '#ffffff' : '#444444';
+  ctx.fillRect(w * 0.65, ctrlY, w * 0.35, ctrlH);
+  ctx.fillStyle = touchUp ? '#00ff00' : '#444444';
+  ctx.fillRect(w * 0.35, ctrlY, w * 0.30, ctrlH * 0.5);
+  ctx.fillStyle = touchDown ? '#ff0000' : '#444444';
+  ctx.fillRect(w * 0.35, ctrlY + ctrlH * 0.5, w * 0.30, ctrlH * 0.5);
+
+  ctx.globalAlpha = 0.35;
+
+  // Left arrow
+  const as = Math.min(w * 0.05, 20);
+  ctx.fillStyle = touchLeft ? '#ffffff' : '#888888';
+  ctx.beginPath();
+  ctx.moveTo(w * 0.17, ctrlY + ctrlH * 0.35);
+  ctx.lineTo(w * 0.17 - as, ctrlY + ctrlH * 0.50);
+  ctx.lineTo(w * 0.17, ctrlY + ctrlH * 0.65);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = touchLeft ? '#ffffff80' : '#66666680';
+  ctx.font = `bold ${Math.min(w * 0.02, 11)}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText('LEFT', w * 0.17, ctrlY + ctrlH * 0.78);
+
+  // Right arrow
+  ctx.fillStyle = touchRight ? '#ffffff' : '#888888';
+  ctx.beginPath();
+  ctx.moveTo(w * 0.83, ctrlY + ctrlH * 0.35);
+  ctx.lineTo(w * 0.83 + as, ctrlY + ctrlH * 0.50);
+  ctx.lineTo(w * 0.83, ctrlY + ctrlH * 0.65);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = touchRight ? '#ffffff80' : '#66666680';
+  ctx.fillText('RIGHT', w * 0.83, ctrlY + ctrlH * 0.78);
+
+  // Throttle arrow (up)
+  ctx.fillStyle = touchUp ? '#00ff00' : '#666666';
+  ctx.beginPath();
+  ctx.moveTo(w * 0.50, ctrlY + ctrlH * 0.10);
+  ctx.lineTo(w * 0.50 - as * 0.7, ctrlY + ctrlH * 0.38);
+  ctx.lineTo(w * 0.50 + as * 0.7, ctrlY + ctrlH * 0.38);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = touchUp ? '#00ff0080' : '#66666680';
+  ctx.fillText('GAS', w * 0.50, ctrlY + ctrlH * 0.46);
+
+  // Brake arrow (down)
+  ctx.fillStyle = touchDown ? '#ff0000' : '#666666';
+  ctx.beginPath();
+  ctx.moveTo(w * 0.50, ctrlY + ctrlH * 0.90);
+  ctx.lineTo(w * 0.50 - as * 0.7, ctrlY + ctrlH * 0.62);
+  ctx.lineTo(w * 0.50 + as * 0.7, ctrlY + ctrlH * 0.62);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = touchDown ? '#ff000080' : '#66666680';
+  ctx.fillText('BRAKE', w * 0.50, ctrlY + ctrlH * 0.58);
+
+  ctx.restore();
+
+  // DRS button (top-right corner)
+  ctx.save();
+  const drsS = Math.min(w * 0.07, 48);
+  const drsX = w - drsS - 12;
+  const drsY = 10;
+  ctx.globalAlpha = 0.7;
+  const drsColor = car.drsActive ? '#00ff00' : (car.drsAvailable ? '#ffff00' : '#555555');
+  ctx.fillStyle = drsColor;
+  ctx.shadowColor = car.drsActive ? '#00ff00' : 'transparent';
+  ctx.shadowBlur = car.drsActive ? 12 : 0;
+  ctx.beginPath();
+  ctx.arc(drsX + drsS / 2, drsY + drsS / 2, drsS / 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#000000';
+  ctx.font = `bold ${drsS * 0.30}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('DRS', drsX + drsS / 2, drsY + drsS / 2 + 1);
+  ctx.restore();
+}
+
+// ═══════════════════════════════════════════════
+// MAIN RENDER
+// ═══════════════════════════════════════════════
+function render() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (gameState === STATE.MENU) {
+    drawMenu();
+    return;
+  }
+
+  // World rendering
+  drawGrass();
+  drawClouds();
+  drawRunoff();
+  drawTrackSurface();
+  drawCurbs();
+  drawTrackLines();
+  drawStartFinishLine();
+  drawPitLane();
+  drawBarriers();
+  drawMarshalls();
+  drawBillboards();
+  drawTrees();
+  drawGrandstands();
+  drawGantry();
+  drawParticlesAndSkidmarks();
+  drawCar();
+
+  // HUD overlays
+  if (gameState === STATE.RACING || gameState === STATE.COUNTDOWN) {
+    drawHUD();
+    drawMiniMap();
+  }
+
+  drawTouchControls();
+
+  if (gameState === STATE.COUNTDOWN) {
+    drawCountdown();
+  }
+
+  if (gameState === STATE.FINISHED) {
+    drawHUD();
+    drawMiniMap();
+    drawFinished();
+  }
+}
+
+// ═══════════════════════════════════════════════
+// GAME LOOP
+// ═══════════════════════════════════════════════
+let lastTime = performance.now();
+
+function gameLoop(timestamp) {
+  let dt = (timestamp - lastTime) / 1000;
+  if (dt <= 0) dt = 0.016;
+  if (dt > 0.1) dt = 0.1; // Prevent spiral of death
+  lastTime = timestamp;
+
+  // ── State updates ──────────────────────────
+  if (gameState === STATE.COUNTDOWN) {
+    countdownTimer -= dt;
+    const newValue = Math.ceil(countdownTimer);
+    if (newValue !== countdownValue && newValue >= -1) {
+      countdownValue = newValue;
+      if (countdownValue >= 1) playBeep();
+      if (countdownValue === 0) playGoBeep();
+    }
+    if (countdownTimer <= -0.5) {
+      gameState = STATE.RACING;
+      raceTime = 0;
+      currentLapStart = 0;
+      startEngineSound();
+    }
+  }
+
+  if (gameState === STATE.RACING) {
+    raceTime += dt;
+    updatePhysics(dt);
+    updateCamera(dt);
+    updateParticles(dt);
+    updateEngineSound(car.speed, car.rpm, car.slideAmount);
+  }
+
+  // ── Render ─────────────────────────────────
+  render();
+
+  requestAnimationFrame(gameLoop);
+}
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+resetGame();
+gameState = STATE.MENU;
+requestAnimationFrame(gameLoop);
+</script>
 </body>
 </html>
